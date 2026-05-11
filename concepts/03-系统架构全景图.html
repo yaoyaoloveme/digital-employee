@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>Base+Adapter 系统架构全景</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter','Noto Sans SC',sans-serif;background:#0d1117;width:1920px;height:1080px;overflow:hidden;color:#e6edf3}
+.topbar{display:flex;align-items:center;height:48px;background:#161b22;border-bottom:1px solid rgba(139,148,158,.2);padding:0 20px}
+.topbar .logo{font-weight:800;font-size:15px;color:#79c0ff;font-family:'JetBrains Mono',monospace;margin-right:12px}
+.topbar .title{font-size:13px;color:#8b949e}
+.topbar .right{margin-left:auto;font-size:12px;color:#6e7681;font-family:'JetBrains Mono',monospace}
+.main{display:flex;height:1032px;align-items:center;justify-content:center;position:relative}
+/* SVG container */
+svg.arch{width:1800px;height:980px}
+/* Labels & annotations */
+.node-bg{fill:#161b22;stroke:rgba(139,148,158,.2);stroke-width:1}
+.node-bg.highlight{stroke:rgba(126,231,135,.4);stroke-width:2;fill:rgba(126,231,135,.04)}
+.node-bg.blue{stroke:rgba(121,192,255,.3);stroke-width:2;fill:rgba(121,192,255,.04)}
+.node-bg.purple{stroke:rgba(210,168,255,.3);stroke-width:2;fill:rgba(210,168,255,.03)}
+.node-bg.amber{stroke:rgba(210,153,34,.3);stroke-width:2;fill:rgba(210,153,34,.04)}
+.node-bg.red{stroke:rgba(248,81,73,.2);stroke-width:1}
+.node-title{fill:#fff;font-size:15px;font-weight:700}
+.node-sub{fill:#8b949e;font-size:12px}
+.node-accent{fill:#7ee787;font-size:12px;font-weight:600}
+.node-blue{fill:#79c0ff;font-size:12px;font-weight:600}
+.node-purple{fill:#d2a8ff;font-size:11px}
+.node-amber{fill:#d29922;font-size:10px}
+.conn-line{stroke:rgba(139,148,158,.25);stroke-width:1.5;fill:none}
+.conn-line.accent{stroke:rgba(126,231,135,.4);stroke-width:2;stroke-dasharray:6,3}
+.conn-line.blue{stroke:rgba(121,192,255,.3);stroke-width:2}
+.conn-line.feedback{stroke:rgba(210,153,34,.3);stroke-width:1.5;stroke-dasharray:4,4}
+.conn-arrow{fill:rgba(139,148,158,.3)}
+.conn-arrow.accent{fill:rgba(126,231,135,.5)}
+.conn-arrow.feedback{fill:rgba(210,153,34,.4)}
+/* Label boxes */
+.label-box{fill:rgba(13,17,23,.95);stroke:rgba(139,148,158,.15);stroke-width:1;rx:8}
+.label-text{fill:#8b949e;font-size:11px}
+.label-bold{fill:#e6edf3;font-size:11px;font-weight:600}
+/* Legend */
+.legend-box{fill:#161b22;stroke:rgba(139,148,158,.15);stroke-width:1;rx:10}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="logo">ArchView</span>
+  <span class="title">数字员工蒸馏与自进化体系 · 架构全景图</span>
+  <span class="right">Base + 4 Adapters · 反馈闭环 · 系统对接层 · 数据飞轮</span>
+</div>
+<div class="main">
+<svg class="arch" viewBox="0 0 1800 980">
+
+  <!-- ═══ 背景网格 ═══ -->
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(139,148,158,.04)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrowDown" markerWidth="8" markerHeight="6" refX="4" refY="6" orient="auto">
+      <polygon points="0,0 8,0 4,6" class="conn-arrow"/>
+    </marker>
+    <marker id="arrowDownA" markerWidth="8" markerHeight="6" refX="4" refY="6" orient="auto">
+      <polygon points="0,0 8,0 4,6" class="conn-arrow accent"/>
+    </marker>
+    <marker id="arrowDownF" markerWidth="8" markerHeight="6" refX="4" refY="6" orient="auto">
+      <polygon points="0,0 8,0 4,6" class="conn-arrow feedback"/>
+    </marker>
+    <filter id="glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1800" height="980" fill="url(#grid)"/>
+
+  <!-- ═══ 顶部：源专家 ═══ -->
+  <rect x="740" y="30" width="320" height="56" rx="12" class="node-bg highlight"/>
+  <text x="900" y="54" text-anchor="middle" class="node-title">🧠 源专家（你的决策 DNA）</text>
+  <text x="900" y="74" text-anchor="middle" class="node-sub">通用推理能力 + 判断模式 + 客服经验</text>
+
+  <line x1="900" y1="86" x2="900" y2="130" class="conn-line accent" marker-end="url(#arrowDownA)"/>
+
+  <!-- ═══ Base 模型 ═══ -->
+  <rect x="640" y="135" width="520" height="68" rx="14" class="node-bg highlight"/>
+  <text x="900" y="162" text-anchor="middle" class="node-title">📦 专家模型（Base）</text>
+  <text x="900" y="182" text-anchor="middle" class="node-accent">大模型 7B-70B 参数 · 低频更新（季度/半年）· 所有 Adapter 共享</text>
+  <text x="900" y="196" text-anchor="middle" class="node-sub">训练数据：50,000+ 专家标注样本 · 10,000+ 操作轨迹 · Feedback DB 持续注入</text>
+
+  <!-- ═══ 分叉线 ═══ -->
+  <line x1="900" y1="203" x2="900" y2="250" class="conn-line blue"/>
+  <line x1="250" y1="250" x2="1550" y2="250" class="conn-line blue"/>
+  <line x1="250" y1="250" x2="250" y2="290" class="conn-line blue" marker-end="url(#arrowDown)"/>
+  <line x1="575" y1="250" x2="575" y2="290" class="conn-line blue" marker-end="url(#arrowDown)"/>
+  <line x1="900" y1="250" x2="900" y2="290" class="conn-line blue" marker-end="url(#arrowDown)"/>
+  <line x1="1225" y1="250" x2="1225" y2="290" class="conn-line blue" marker-end="url(#arrowDown)"/>
+  <line x1="1550" y1="250" x2="1550" y2="290" class="conn-line blue" marker-end="url(#arrowDown)"/>
+
+  <!-- ═══ 分支标签 ═══ -->
+  <text x="900" y="272" text-anchor="middle" class="node-blue" font-size="10">Adapter 层（轻量 LoRA · 几十MB · 高频更新 · 独立进化）</text>
+
+  <!-- ═══ Adapter A ═══ -->
+  <rect x="80" y="295" width="340" height="95" rx="10" class="node-bg"/>
+  <rect x="80" y="295" width="340" height="4" rx="2" fill="#7ee787"/>
+  <text x="250" y="324" text-anchor="middle" class="node-title">⚖️ 纠纷判责 Adapter</text>
+  <text x="250" y="344" text-anchor="middle" class="node-sub">判责标准判断 · 责任比例计算 · 赔偿金额核定</text>
+  <text x="250" y="364" text-anchor="middle" class="node-accent">准确率 94.5% · 日处理 620 单 · 自动率 72%</text>
+  <text x="250" y="382" text-anchor="middle" class="node-sub">反馈环：人工修正 → 标注入池 → 周度重训</text>
+
+  <!-- ═══ Adapter B ═══ -->
+  <rect x="420" y="295" width="310" height="95" rx="10" class="node-bg"/>
+  <rect x="420" y="295" width="310" height="4" rx="2" fill="#79c0ff"/>
+  <text x="575" y="324" text-anchor="middle" class="node-title">📦 物流异常 Adapter</text>
+  <text x="575" y="344" text-anchor="middle" class="node-sub">物流超时 · 丢件破损 · 虚假发货</text>
+  <text x="575" y="364" text-anchor="middle" class="node-blue">准确率 93.8% · 日处理 480 单 · 自动率 68%</text>
+  <text x="575" y="382" text-anchor="middle" class="node-sub">反馈环：人工修正 → 标注入池 → 周度重训</text>
+
+  <!-- ═══ Adapter C ═══ -->
+  <rect x="730" y="295" width="340" height="95" rx="10" class="node-bg"/>
+  <rect x="730" y="295" width="340" height="4" rx="2" fill="#d2a8ff"/>
+  <text x="900" y="324" text-anchor="middle" class="node-title">💵 仅退款 Adapter</text>
+  <text x="900" y="344" text-anchor="middle" class="node-sub">小额仅退款 · 好评返现 · 价保差价</text>
+  <text x="900" y="364" text-anchor="middle" class="node-purple">准确率 95.1% · 日处理 890 单 · 自动率 81%</text>
+  <text x="900" y="382" text-anchor="middle" class="node-sub">反馈环：人工修正 → 标注入池 → 周度重训</text>
+
+  <!-- ═══ Adapter D ═══ -->
+  <rect x="1070" y="295" width="310" height="95" rx="10" class="node-bg"/>
+  <rect x="1070" y="295" width="310" height="4" rx="2" fill="#d29922"/>
+  <text x="1225" y="324" text-anchor="middle" class="node-title">🏪 商家申诉 Adapter</text>
+  <text x="1225" y="344" text-anchor="middle" class="node-sub">商家举证审核 · 申诉合理性判断</text>
+  <text x="1225" y="364" text-anchor="middle" class="node-amber" fill="#d29922">准确率 91.2% · 日处理 180 单 · 自动率 55%</text>
+  <text x="1225" y="382" text-anchor="middle" class="node-sub">反馈环：人工修正 → 标注入池 → 周度重训</text>
+
+  <!-- ═══ Adapter E (Future) ═══ -->
+  <rect x="1380" y="295" width="340" height="95" rx="10" class="node-bg red" stroke-dasharray="5,4"/>
+  <text x="1550" y="324" text-anchor="middle" class="node-title" fill="#6e7681">🔮 更多场景……</text>
+  <text x="1550" y="350" text-anchor="middle" class="node-sub" fill="#6e7681">售后服务 · 假货鉴定 · 违禁品</text>
+  <text x="1550" y="370" text-anchor="middle" class="node-sub" fill="#6e7681">按需扩展，复制成本仅 15-25%</text>
+
+  <!-- ═══ 反馈闭环层 ═══ -->
+  <line x1="250" y1="390" x2="250" y2="450" class="conn-line feedback"/>
+  <line x1="575" y1="390" x2="575" y2="450" class="conn-line feedback"/>
+  <line x1="900" y1="390" x2="900" y2="450" class="conn-line feedback"/>
+  <line x1="1225" y1="390" x2="1225" y2="450" class="conn-line feedback"/>
+
+  <!-- 汇聚线 -->
+  <line x1="250" y1="450" x2="1500" y2="450" class="conn-line feedback"/>
+  <line x1="900" y1="450" x2="900" y2="500" class="conn-line accent" marker-end="url(#arrowDownA)"/>
+
+  <!-- ═══ 反馈池 ═══ -->
+  <rect x="700" y="505" width="400" height="50" rx="12" class="node-bg highlight" stroke-dasharray="4,2"/>
+  <text x="900" y="528" text-anchor="middle" class="node-title">🗄️ 反馈池（Feedback DB）</text>
+  <text x="900" y="546" text-anchor="middle" class="node-accent">当前存量 8,291 条 · 每日新增 ~180 条 · 自动去重 + 质量过滤</text>
+
+  <line x1="900" y1="555" x2="900" y2="600" class="conn-line accent" marker-end="url(#arrowDownA)"/>
+
+  <!-- ═══ 评估 + 重训 ═══ -->
+  <rect x="700" y="605" width="400" height="48" rx="12" class="node-bg blue"/>
+  <text x="900" y="628" text-anchor="middle" class="node-title">🔄 自动评估 + 周期重训</text>
+  <text x="900" y="646" text-anchor="middle" class="node-blue">离线评估集 · 在线 A/B 测试 · 低于阈值自动回滚</text>
+
+  <!-- 回环箭头连回 Base -->
+  <path d="M 1100 629 Q 1200 629 1200 200 Q 1200 169 1160 169" class="conn-line accent" marker-end="url(#arrowDownA)"/>
+  <text x="1190" y="400" class="node-accent" font-size="10">飞轮回流</text>
+
+  <!-- ═══ 底部：系统对接层 ═══ -->
+  <line x1="900" y1="653" x2="900" y2="710" class="conn-line" marker-end="url(#arrowDown)"/>
+
+  <rect x="120" y="715" width="1560" height="72" rx="10" class="node-bg"/>
+  <text x="900" y="742" text-anchor="middle" class="node-title">🔌 系统对接层 · MCP 协议 · 统一 Tool Registry</text>
+
+  <!-- 5 个系统 -->
+  <rect x="160" y="755" width="270" height="26" rx="6" fill="rgba(126,231,135,.06)" stroke="rgba(126,231,135,.2)"/>
+  <text x="295" y="773" text-anchor="middle" class="node-accent" font-size="11">📋 工单系统 · API 读写</text>
+
+  <rect x="450" y="755" width="250" height="26" rx="6" fill="rgba(121,192,255,.06)" stroke="rgba(121,192,255,.2)"/>
+  <text x="575" y="773" text-anchor="middle" class="node-blue" font-size="11">📦 订单系统 · 只读</text>
+
+  <rect x="720" y="755" width="240" height="26" rx="6" fill="rgba(210,168,255,.06)" stroke="rgba(210,168,255,.2)"/>
+  <text x="840" y="773" text-anchor="middle" class="node-purple" font-size="11">🏪 商家后台 · 写入</text>
+
+  <rect x="980" y="755" width="270" height="26" rx="6" fill="rgba(210,153,34,.06)" stroke="rgba(210,153,34,.2)"/>
+  <text x="1115" y="773" text-anchor="middle" class="node-amber" font-size="11" fill="#d29922">📚 知识库 · RAG 检索</text>
+
+  <rect x="1270" y="755" width="240" height="26" rx="6" fill="rgba(248,81,73,.04)" stroke="rgba(248,81,73,.15)"/>
+  <text x="1390" y="773" text-anchor="middle" class="node-sub" font-size="11">👤 用户信息 · 脱敏只读</text>
+
+  <!-- ═══ 左侧图例 ═══ -->
+  <rect x="20" y="830" width="280" height="120" rx="10" class="legend-box"/>
+  <text x="40" y="856" class="node-title" font-size="12">图例</text>
+  <line x1="40" y1="878" x2="80" y2="878" class="conn-line accent" stroke-width="2"/>
+  <text x="90" y="883" class="node-accent" font-size="11">数据/控制流（正向）</text>
+  <line x1="40" y1="902" x2="80" y2="902" class="conn-line feedback" stroke-width="1.5"/>
+  <text x="90" y="907" class="node-amber" font-size="11" fill="#d29922">反馈回环（反向）</text>
+  <rect x="40" y="916" width="40" height="10" rx="3" fill="none" stroke="rgba(248,81,73,.2)" stroke-dasharray="5,4"/>
+  <text x="90" y="926" class="node-sub" font-size="11">未来计划</text>
+
+  <!-- 右下角统计 -->
+  <rect x="1400" y="830" width="370" height="120" rx="10" class="legend-box"/>
+  <text x="1420" y="856" class="node-title" font-size="12">📊 体系运行数据</text>
+  <text x="1420" y="882" class="node-sub">• 已上线 4 个场景 Adapter，月均节省成本 ¥127K</text>
+  <text x="1420" y="904" class="node-sub">• 反馈池累计 37,000+ 样本，模型准确率逐月提升</text>
+  <text x="1420" y="926" class="node-sub">• 新场景冷启动周期：从 8 周 → 2 周（Base 复用）</text>
+  <text x="1420" y="948" class="node-sub">• 第 5-10 个场景预估边际成本降低 72%</text>
+
+</svg>
+</div>
+</body>
+</html>

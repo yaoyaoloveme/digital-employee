@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-themes="tokyo-night,dracula,catppuccin-mocha,nord,corporate-clean,engineering-whiteprint">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数字员工蒸馏与自进化体系设计 · 技术分享</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" id="theme-link" href="assets/themes/tokyo-night.css">
+<link rel="stylesheet" href="assets/animations/animations.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+/* ===== scoped styles ===== */
+:root{
+  font-family:'Inter','Noto Sans SC',sans-serif;
+}
+.slide{padding:60px 80px 40px;display:flex;flex-direction:column;justify-content:center;min-height:100vh}
+.slide>*{position:relative;z-index:1}
+
+.h1{font-size:68px;line-height:1.05;font-weight:800;letter-spacing:-.03em}
+.h2{font-size:44px;font-weight:700;letter-spacing:-.02em;margin:0 0 8px}
+h3,h4{font-weight:700}
+.h3{font-size:24px;font-weight:700}
+.h4{font-size:18px;font-weight:600;margin:0 0 4px}
+
+.kicker{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--accent)}
+.kicker::before{content:"> "}
+.mono{font-family:'JetBrains Mono','IBM Plex Mono',monospace}
+.lede{color:var(--text-2);font-size:18px;line-height:1.6}
+
+/* cards */
+.card{border-radius:var(--radius);padding:22px 24px;box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-2px);box-shadow:0 24px 72px rgba(0,0,0,.55)}
+.card-accent{border-top:3px solid var(--accent)!important}
+.card-warn{border-top:3px solid var(--warn)!important}
+.card-bad{border-top:3px solid var(--bad)!important}
+.card-good{border-top:3px solid var(--good)!important}
+.card-blue{border-top:3px solid var(--accent-2)!important}
+.card-purple{border-top:3px solid #d2a8ff!important}
+
+.tag{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;border:1px solid var(--border);color:var(--text-2)}
+.tag-accent{background:rgba(126,231,135,.12);color:var(--accent);border-color:rgba(126,231,135,.35)}
+.tag-warn{background:rgba(210,153,34,.12);color:var(--warn);border-color:rgba(210,153,34,.35)}
+.tag-bad{background:rgba(248,81,73,.12);color:var(--bad);border-color:rgba(248,81,73,.35)}
+
+.pill{display:inline-flex;padding:6px 14px;border-radius:999px;font-size:13px;background:var(--surface-2);color:var(--text-2);border:1px solid var(--border)}
+.pill-accent{background:rgba(126,231,135,.12);color:var(--accent);border-color:rgba(126,231,135,.35)}
+
+.speaker{display:flex;align-items:center;gap:14px;margin-top:28px}
+.speaker .av{width:56px;height:56px;border-radius:50%;background:var(--grad)}
+.speaker b{display:block;font-size:18px}
+.speaker span{color:var(--text-3);font-size:13px;font-family:'JetBrains Mono',monospace}
+
+/* Agenda */
+.agenda-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:32px}
+.agenda-card{padding:20px 24px;border-radius:var(--radius);border:1px solid var(--border);transition:all .25s}
+.agenda-card:hover{border-color:var(--accent);box-shadow:0 0 0 3px rgba(126,231,135,.10);transform:translateY(-2px)}
+.agenda-card .n{font-size:40px;font-weight:800;color:var(--accent);font-family:'JetBrains Mono',monospace}
+.agenda-card .t{font-size:16px;font-weight:600;margin:8px 0 4px}
+.agenda-card .sub{font-size:12px;color:var(--text-3)}
+
+/* Grid */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+
+/* Section divider */
+.sec-div{text-align:center;display:flex;align-items:center;justify-content:center}
+.sec-div .big-num{font-size:160px;font-weight:900;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1;opacity:.95}
+.sec-div .divider-accent{width:80px;height:3px;background:var(--grad);margin:20px auto;border-radius:2px}
+
+/* Flow */
+.flow{display:flex;align-items:center;gap:12px;margin-top:32px}
+.flow .node{flex:1;border:1px solid var(--border);border-radius:var(--radius);padding:18px;text-align:center;box-shadow:var(--shadow);transition:transform .2s}
+.flow .node:hover{transform:translateY(-3px)}
+.flow .node .ic{font-size:28px;margin-bottom:4px}
+.flow .node h4{font-size:15px;margin:4px 0}
+.flow .node p{font-size:11px;color:var(--text-3);margin:0}
+.flow .arr{color:var(--accent);font-size:26px;flex-shrink:0}
+.flow .node.hl{border-color:var(--accent);box-shadow:0 0 0 3px rgba(126,231,135,.15),var(--shadow)}
+
+/* Vertical flow */
+.vflow{display:flex;flex-direction:column;align-items:center;gap:0;margin-top:20px}
+.vflow .vnode{border:1px solid var(--border);border-radius:var(--radius);padding:14px 40px;text-align:center;width:500px;box-shadow:var(--shadow);transition:transform .2s}
+.vflow .vnode:hover{transform:scale(1.02)}
+.vflow .varr{color:var(--accent);font-size:24px;line-height:1.2}
+.vflow .vnode.hl{border-color:var(--accent);box-shadow:0 0 0 3px rgba(126,231,135,.15),var(--shadow)}
+
+/* Tables */
+.data-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:16px}
+.data-table th{padding:10px 14px;text-align:left;border-bottom:2px solid var(--border-strong);font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
+.data-table td{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text-2)}
+.data-table tr{transition:background .15s}
+.data-table tr:hover td{color:var(--text-1)}
+.data-table .hl-row td{font-weight:600}
+
+/* Gantt */
+.gantt{margin-top:20px;border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px}
+.gantt .ghd{display:grid;grid-template-columns:200px repeat(7,1fr);gap:4px;font-size:11px;color:var(--text-3);font-family:'JetBrains Mono',monospace;letter-spacing:.06em;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.gantt .grow{display:grid;grid-template-columns:200px repeat(7,1fr);gap:4px;align-items:center;height:48px}
+.gantt .glbl{font-size:13px;font-weight:500}
+.gantt .gcells{grid-column:2/-1;position:relative;height:34px;background:linear-gradient(90deg,var(--surface-2) 1px,transparent 1px) 0 0/calc(100%/7) 100%;border-radius:4px}
+.gantt .gbar{position:absolute;top:5px;height:24px;border-radius:6px;display:flex;align-items:center;padding:0 10px;font-size:10px;color:#0d1117;font-weight:700;white-space:nowrap;box-shadow:var(--shadow);transition:transform .15s}
+.gantt .gbar:hover{transform:scaleY(1.3)}
+.gantt .gbar.g1{background:var(--grad)}
+.gantt .gbar.g2{background:linear-gradient(120deg,var(--accent-2),#a5d6ff)}
+.gantt .gbar.g3{background:linear-gradient(120deg,var(--warn),#e2b94b)}
+
+/* Comparison */
+.vs{display:grid;grid-template-columns:1fr 80px 1fr;gap:20px;align-items:stretch;margin-top:20px}
+.vs .side{padding:26px 28px}
+.vs .mid{font-size:48px;font-weight:800;color:var(--text-3);display:flex;align-items:center;justify-content:center}
+.vs .bad-side{border-top:3px solid var(--bad)}
+.vs .good-side{border-top:3px solid var(--good)}
+.vs h3{font-size:22px;margin-bottom:12px}
+.vs ul{padding-left:18px;font-size:13px;line-height:1.8;color:var(--text-2)}
+.vs li::marker{color:var(--bad)}
+.vs .good-side li::marker{color:var(--good)}
+
+/* Chart containers */
+.chart-box{border:1px solid var(--border);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
+
+/* Helpers */
+.dim{color:var(--text-3);font-size:13px}
+.small{font-size:12px;color:var(--text-3)}
+.mt-s{margin-top:10px}.mt-m{margin-top:20px}.mt-l{margin-top:32px}.mt-xl{margin-top:48px}
+.mb-s{margin-bottom:10px}.mb-m{margin-bottom:20px}
+.tc{text-align:center}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+/* Stat cards */
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:24px}
+.stat-card{text-align:center;padding:28px 16px;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);transition:transform .2s}
+.stat-card:hover{transform:translateY(-4px)}
+.stat-card .big{font-size:48px;font-weight:900;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat-card .label{font-size:13px;color:var(--text-3);margin-top:6px}
+
+/* KPI grid */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:24px}
+.kpi-card{text-align:center;padding:24px 12px;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);transition:transform .2s}
+.kpi-card:hover{transform:translateY(-3px)}
+.kpi-card .val{font-size:42px;font-weight:900;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-family:'JetBrains Mono',monospace}
+.kpi-card .lbl{font-size:12px;color:var(--text-3);margin-top:6px}
+
+/* Card grids */
+.card-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+.card-grid .citem{padding:16px 18px;border-radius:var(--radius);border:1px solid var(--border);font-size:13px;line-height:1.5;box-shadow:var(--shadow);transition:transform .2s}
+.card-grid .citem:hover{transform:translateY(-2px)}
+.card-grid .citem .ctitle{font-weight:700;font-size:15px;margin-bottom:4px}
+.card-grid .citem .cbody{color:var(--text-2);font-size:12px;line-height:1.5}
+.card-grid .citem.good{border-left:3px solid var(--good)}
+.card-grid .citem.bad{border-left:3px solid var(--bad)}
+.card-grid .citem.warn{border-left:3px solid var(--warn)}
+
+/* Risk cards */
+.risk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.risk-item{padding:14px 16px;border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow);transition:transform .2s}
+.risk-item:hover{transform:translateY(-2px);border-color:var(--bad)}
+.risk-item .rnum{font-size:20px;font-weight:800;color:var(--bad);font-family:'JetBrains Mono',monospace}
+.risk-item .rtitle{font-weight:700;font-size:14px;margin:4px 0}
+.risk-item .rbody{color:var(--text-3);font-size:11px;line-height:1.4}
+
+/* Gradient text helper */
+.gradient-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* Footer */
+.deck-footer{position:absolute;bottom:20px;left:80px;right:80px;display:flex;justify-content:space-between;font-size:11px;color:var(--text-3);font-family:'JetBrains Mono',monospace;z-index:2}
+.slide-number{color:var(--accent)}
+
+/* Kbd hint */
+.kbd-hint{position:absolute;bottom:24px;right:80px;font-size:11px;color:var(--text-3);font-family:'JetBrains Mono',monospace;z-index:2;opacity:.6}
+
+/* FX canvas placeholder */
+.fx-bg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.fx-bg canvas{width:100%;height:100%}
+
+/* ═══════════════════════════════════════ MOBILE RESPONSIVE ═══════════════════════════════════════ */
+@media (max-width:768px){
+  .slide{padding:24px 18px 80px;min-height:100vh;justify-content:flex-start;overflow-y:auto}
+  .h1{font-size:28px!important;line-height:1.15}
+  .h2{font-size:22px!important;line-height:1.2}
+  .h3{font-size:17px!important}
+  .h4{font-size:15px!important}
+  .lede{font-size:14px;line-height:1.5}
+  .kicker{font-size:11px}
+  .mono{font-size:inherit}
+
+  /* Stack all grids to single column */
+  .g2,.g3,.g4{grid-template-columns:1fr!important;gap:10px}
+  .agenda-grid{grid-template-columns:1fr!important;gap:8px}
+  .agenda-card{padding:14px 16px}
+  .agenda-card .n{font-size:28px}
+  .agenda-card .t{font-size:14px}
+
+  /* Flow diagrams stack vertically */
+  .flow{flex-direction:column!important;gap:8px}
+  .flow .arr{transform:rotate(90deg);font-size:20px}
+  .vflow .vnode{width:100%!important;padding:10px 16px}
+  .vflow .vnode br{display:none}
+
+  /* Cards */
+  .card{padding:14px 16px}
+  .card-grid,.risk-grid{grid-template-columns:1fr!important;gap:8px}
+
+  /* Tables: make scrollable */
+  .data-table{font-size:11px}
+  .data-table th,.data-table td{padding:6px 8px}
+
+  /* VS comparison */
+  .vs{grid-template-columns:1fr!important;gap:12px}
+  .vs .mid{transform:rotate(90deg);font-size:28px}
+
+  /* Stats / KPI */
+  .stat-row,.kpi-grid{grid-template-columns:repeat(2,1fr)!important;gap:10px}
+  .stat-card{padding:16px 8px}
+  .stat-card .big{font-size:32px}
+  .kpi-card{padding:14px 8px}
+  .kpi-card .val{font-size:28px}
+  .kpi-card .lbl{font-size:10px}
+
+  /* Charts */
+  .chart-box{height:220px!important;padding:12px}
+
+  /* Gantt */
+  .gantt{padding:12px;overflow-x:auto}
+  .gantt .ghd,.gantt .grow{grid-template-columns:120px repeat(7,1fr);font-size:9px}
+  .gantt .glbl{font-size:10px}
+  .gantt .gbar{font-size:8px}
+
+  /* Section dividers */
+  .sec-div .big-num{font-size:100px}
+  .sec-div .divider-accent{width:50px;margin:12px auto}
+
+  /* Speaker */
+  .speaker{flex-direction:column;align-items:flex-start;gap:8px}
+  .speaker .av{width:36px;height:36px}
+  .speaker b{font-size:14px}
+  .speaker span{font-size:11px}
+
+  /* Footer */
+  .deck-footer{left:18px;right:18px;bottom:8px;font-size:9px}
+  .kbd-hint{display:none}
+
+  /* Process steps */
+  .proc-row{flex-direction:column;gap:8px}
+  .proc-conn{display:none}
+
+  /* Comparison side panels */
+  .vs .side{padding:16px}
+
+  /* Hide hover effects on touch */
+  .card:hover,.card-grid .citem:hover,.risk-item:hover,.stat-card:hover,.kpi-card:hover{transform:none!important}
+
+  /* Mobile nav bar */
+  .mobile-nav{display:flex!important}
+}
+
+/* ═══ Desktop: hide mobile nav ═══ */
+.mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;height:56px;background:var(--surface);border-top:1px solid var(--border);z-index:100;justify-content:space-between;align-items:center;padding:0 20px;backdrop-filter:blur(12px)}
+.mobile-nav button{width:48px;height:36px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-1);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.mobile-nav button:active{background:var(--accent);color:#0d1117}
+.mobile-nav .page-ind{font-size:12px;color:var(--text-3);font-family:'JetBrains Mono',monospace}
+.mobile-nav .page-ind .cur{color:var(--accent);font-weight:700;font-size:16px}
+
+/* Swipe hint */
+.swipe-hint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:99;font-size:40px;color:rgba(255,255,255,.2);pointer-events:none;opacity:0;transition:opacity .3s}
+.swipe-hint.show{opacity:1}
+.swipe-hint.fade{opacity:0}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- ═══════════════════════════════════════ 1. COVER ═══════════════════════════════════════ -->
+<section class="slide" data-title="封面">
+  <div class="fx-bg" data-fx="starfield"></div>
+  <p class="kicker anim-fade-down" data-anim="fade-down">数字员工 · 2026-05</p>
+  <h1 class="h1 anim-fade-up" data-anim="fade-up">数字员工蒸馏与<br><span class="gradient-text">自进化体系</span>设计</h1>
+  <p class="lede mt-m anim-fade-up" data-anim="fade-up" style="animation-delay:.15s">专家知识蒸馏 · 自进化 Agent · 规模化复制 — 从 1 个专家到 N 个数字员工</p>
+  <div class="speaker anim-fade-up" data-anim="fade-up" style="animation-delay:.25s">
+    <div class="av"></div><div><b>微信小店 · 二线客服智能化</b><span>技术架构汇报 · 2026 年 5 月</span></div>
+  </div>
+  <div class="deck-footer"><span class="mono">#数字员工 #知识蒸馏 #自进化</span><span class="slide-number" data-current="1" data-total="33"></span></div>
+  <div class="kbd-hint">← → 翻页 · S 演讲者 · T 主题 · F 全屏 · O 鸟瞰</div>
+  <aside class="notes">
+    <p>大家好，欢迎。今天我要分享的是一个我们团队思考了很久的命题——<strong>怎么把一位专家的能力完整地数字化成可以批量复制的 AI 员工</strong>。</p>
+    <p>先简单自我介绍一下背景。我在微信小店负责二线客服团队，每天处理大量纠纷判责、商家协调、消费者安抚的工作。这些工作高度依赖经验——老客服看一眼就知道这个 case 该怎么判，但新人可能要学半年。</p>
+    <p>所以我一直在想：如果能把<em>老客服的决策 DNA</em>完整蒸馏出来，做成可以自我进化、可以批量复制的数字员工，那会是什么效果？今天这份分享就是我对这个问题的系统性思考。</p>
+    <p>整个分享大约 1 小时，分 7 个章节。我会从技术架构讲到落地风险，最后给出一个务实的渐进路线。大家有问题随时打断。</p>
+    <p>好，我们正式开始。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 2. AGENDA ═══════════════════════════════════════ -->
+<section class="slide" data-title="议程">
+  <p class="kicker">agenda</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">今天要聊的七个话题</h2>
+  <div class="agenda-grid mt-l anim-stagger-list" data-anim-target>
+    <div class="agenda-card"><div class="n">01</div><div class="t">能力封装层</div><div class="sub">四层架构 · 知识注入 · 系统对接</div></div>
+    <div class="agenda-card"><div class="n">02</div><div class="t">专家知识蒸馏</div><div class="sub">决策链采集 · 三层蒸馏 · 训练方案</div></div>
+    <div class="agenda-card"><div class="n">03</div><div class="t">自进化系统</div><div class="sub">反馈闭环 · 置信度门控 · 自动迭代</div></div>
+    <div class="agenda-card"><div class="n">04</div><div class="t">批量复制架构</div><div class="sub">Base + Adapter · 经济模型 · 规模化</div></div>
+    <div class="agenda-card"><div class="n">05</div><div class="t">8 个潜在机会</div><div class="sub">反向蒸馏 · 多专家融合 · 价值量化</div></div>
+    <div class="agenda-card"><div class="n">06</div><div class="t">12 个风险挑战</div><div class="sub">知识腐败 · 奖励劫持 · 法律真空</div></div>
+    <div class="agenda-card"><div class="n">07</div><div class="t">折中方案：数字影子</div><div class="sub">渐进路线 · 甘特图 · ROI 预估</div></div>
+    <div class="agenda-card"><div class="n">+</div><div class="t">附录：数据汇总</div><div class="sub">关键表格 · 经济模型一览</div></div>
+  </div>
+  <aside class="notes">
+    <p>先快速过一下今天的内容结构。</p>
+    <p>我会按照<strong>从底层到上层、从理论到实践</strong>的逻辑来讲。前四章是技术架构——从怎么封装能力、怎么蒸馏知识、怎么让数字员工自己进化、到怎么批量复制。这是整个体系的<em>骨架</em>。</p>
+    <p>第五章和第六章是战略视角——做这件事有<strong>哪些意想不到的好处</strong>，又有<strong>哪些可能让你翻车的坑</strong>。这些不只是技术问题，很多是组织、法律、人性层面的。</p>
+    <p>第七章是我推荐的落地路线——不做全量 Agent，而是做一个"数字影子"，让你在不被替代的前提下把产能翻 4 倍。</p>
+    <p>附录里是全部数据表格的汇总，方便大家会后查阅。</p>
+    <p>好，进入第一章——能力封装。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 3. SECTION 01 ═══════════════════════════════════════ -->
+<section class="slide sec-div" data-title="第一章">
+  <div style="max-width:780px;margin:0 auto">
+    <p class="kicker anim-fade-down" data-anim="fade-down">Section · 01</p>
+    <div class="big-num anim-rise-in" data-anim="rise-in">01</div>
+    <h1 class="h1 mt-m anim-fade-up" data-anim="fade-up">能力<span class="gradient-text">封装</span>层</h1>
+    <div class="divider-accent"></div>
+    <p class="lede anim-fade-up" data-anim="fade-up" style="animation-delay:.1s">把"人"的能力拆解为四个层次，用 MCP 协议对接内部系统</p>
+  </div>
+  <aside class="notes">
+    <p>第一章是整个体系的<strong>地基</strong>——能力封装。</p>
+    <p>你想想，一个人之所以厉害，不是因为某个单一能力，而是因为<strong>多种能力组合在一起</strong>：他知道规则、有经验判断、会用工具、还能在模糊场景下做出正确推理。</p>
+    <p>所以做数字员工的第一步，就是把人的能力<em>拆开</em>，分出层次。每一层用不同的技术方案来封装。这样才能做到：规则变了只改规则层，工具升级只动工具层——而不是整个系统重做。</p>
+    <p>接下来三页分别讲四层架构、知识怎么注入、系统怎么对接。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 4. FOUR-LAYER ARCH ═══════════════════════════════════════ -->
+<section class="slide" data-title="四层架构">
+  <p class="kicker">architecture</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">四层架构总览：从规则到推理</h2>
+  <div class="g4 mt-l anim-stagger-list" data-anim-target>
+    <div class="card card-accent"><div style="font-size:36px;margin-bottom:4px">&#x1F4CB;</div><h4>L1 确定层</h4><p class="dim">规则性能力</p><p class="small mt-s">纠纷判责标准<br>SOP 流程<br>规则引擎执行</p><span class="tag tag-accent mt-s">保真度 ~95%</span></div>
+    <div class="card card-blue"><div style="font-size:36px;margin-bottom:4px">&#x1F9E0;</div><h4>L2 经验层</h4><p class="dim">判断性能力</p><p class="small mt-s">case 该不该升级<br>边界判定<br>Fine-tune 模型</p><span class="tag mt-s" style="color:var(--accent-2);border-color:rgba(121,192,255,.35)">保真度 80-90%</span></div>
+    <div class="card card-purple"><div style="font-size:36px;margin-bottom:4px">&#x1F527;</div><h4>L3 工具层</h4><p class="dim">操作性能力</p><p class="small mt-s">查订单 · 发消息<br>派单到商家<br>Function Calling</p><span class="tag mt-s" style="color:#d2a8ff;border-color:rgba(210,168,255,.35)">MCP 封装</span></div>
+    <div class="card card-accent" style="box-shadow:0 0 0 3px rgba(126,231,135,.18),var(--shadow)"><div style="font-size:36px;margin-bottom:4px">&#x1F52E;</div><h4>L4 推理层</h4><p class="dim">元认知能力</p><p class="small mt-s">先看什么<br>再确认什么<br>最后决定</p><span class="tag tag-accent mt-s">过程监督训练</span></div>
+  </div>
+  <aside class="notes">
+    <p>这一页是今天最重要的架构图之一。</p>
+    <p><strong>L1 确定层</strong>是最容易做的——规则、流程、话术，直接用规则引擎跑就行，保真度能到 95% 以上。但这只能解决最标准的 case。</p>
+    <p><strong>L2 经验层</strong>是关键分水岭。什么 case 该不该升级、边界在哪里——这些不会写在文档里，但在老员工的脑子里。需要用历史工单做 fine-tune 才能复现。保真度会降到 80 到 90%，因为人的判断本身就有不确定性。</p>
+    <p><strong>L3 工具层</strong>是手和脚——查订单、发消息、派单。通过 MCP 协议封装成 API，让模型能调用。这层其实不难，但容易被忽略。</p>
+    <p><strong>L4 推理层</strong>是最难的，也是最值钱的。它不是"知道什么"，而是<em>"先看什么、再确认什么、最后才决定"</em>这个思维路径。需要过程监督训练才能抓出来。这一层做好了，数字员工才能真正像你一样思考。</p>
+    <p>下一页看知识怎么注入。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 5. KNOWLEDGE INJECTION ═══════════════════════════════════════ -->
+<section class="slide" data-title="知识注入">
+  <p class="kicker">knowledge · injection</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">知识注入的三种路径</h2>
+  <table class="data-table mt-l anim-fade-up" data-anim="fade-up">
+    <tr><th>知识类型</th><th>来源</th><th>接入方式</th><th>更新频率</th></tr>
+    <tr class="hl-row"><td>&#x1F4C4; 文档知识</td><td>纠纷 2.0、新鹅宝典、派单规则</td><td>RAG（检索增强生成）</td><td>文档更新即生效</td></tr>
+    <tr><td>&#x1F504; 流程知识</td><td>SOP 标准操作步骤</td><td>State Machine + 模型决策触发</td><td>流程变更时手动调整</td></tr>
+    <tr><td>&#x1F9EC; 隐性知识</td><td>老员工判断经验</td><td>历史 case 标注 + 反馈回环</td><td>持续积累，周期训练</td></tr>
+  </table>
+  <div class="card mt-l anim-fade-up" data-anim="fade-up" style="border-left:3px solid var(--accent-2);padding:16px 20px">
+    <p style="font-size:14px;margin:0">&#x1F4A1; RAG 解决<strong>"知道什么"</strong>，蒸馏解决<strong>"怎么想"</strong>——两种能力缺一不可</p>
+  </div>
+  <aside class="notes">
+    <p>知识注入要回答的问题是：<strong>数字员工的信息从哪里来？</strong></p>
+    <p>我把它分成三种类型。第一种是<strong>文档知识</strong>——纠纷 2.0 的判责标准、新鹅宝典里的话术、派单到商家的规则。这些用 RAG 就行，文档一更新自动生效，成本最低。</p>
+    <p>第二种是<strong>流程知识</strong>——SOP 的标准步骤。这个不能只靠 RAG，因为流程是有先后顺序的，需要配合状态机来保证模型按正确的顺序执行。</p>
+    <p>第三种是<strong>隐性知识</strong>，也是最珍贵的一种。老员工的经验判断——为什么这个 case 他觉得应该判商家责任，但说不清具体原因。这种只能通过大量的历史 case 标注加上持续的反馈回环来提取。这其实已经进入了下一章的主题：蒸馏。</p>
+    <p>好，再看一下系统怎么对接。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 6. SYSTEM INTEGRATION ═══════════════════════════════════════ -->
+<section class="slide" data-title="系统对接">
+  <p class="kicker">integration · MCP</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">系统对接矩阵：MCP 协议统一接入</h2>
+  <table class="data-table mt-l anim-fade-up" data-anim="fade-up">
+    <tr><th>系统</th><th>对接方式</th><th>数字员工能力</th><th>权限级别</th></tr>
+    <tr><td>&#x1F4CB; 工单系统</td><td>API / MCP Server</td><td>读工单、写备注、改状态</td><td><span class="tag tag-warn">读写</span></td></tr>
+    <tr><td>&#x1F4E6; 订单系统</td><td>API</td><td>查订单详情、物流轨迹</td><td><span class="tag tag-accent">只读</span></td></tr>
+    <tr><td>&#x1F3EA; 商家后台</td><td>API</td><td>派单到商家、催单</td><td><span class="tag tag-warn">写入</span></td></tr>
+    <tr><td>&#x1F4DA; 知识库</td><td>RAG</td><td>检索纠纷标准、推荐话术</td><td><span class="tag tag-accent">只读</span></td></tr>
+    <tr><td>&#x1F464; 用户信息</td><td>脱敏接口</td><td>查看用户信誉、历史纠纷</td><td><span class="tag tag-accent">脱敏只读</span></td></tr>
+  </table>
+  <aside class="notes">
+    <p>有了能力层次、有了知识，接下来需要一个<strong>对接层</strong>让数字员工能"动手"。</p>
+    <p>用 MCP 协议（Model Context Protocol）把内部系统封装成标准化的 Tool 接口。工单系统需要读写权限、订单系统只读、商家后台需要派单催单的写入能力。</p>
+    <p>注意用户信息这里写了<strong>"脱敏只读"</strong>——这是合规底线。数字员工可以知道一个用户的信誉等级和历史纠纷概览，但绝对不能看到具体的个人信息。这一点在系统设计阶段就要做好隔离。</p>
+    <p>第一章就到这里。接下来进入今天的核心——知识蒸馏。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 7. SECTION 02 ═══════════════════════════════════════ -->
+<section class="slide sec-div" data-title="第二章">
+  <div style="max-width:780px;margin:0 auto">
+    <p class="kicker anim-fade-down" data-anim="fade-down">Section · 02</p>
+    <div class="big-num anim-rise-in" data-anim="rise-in">02</div>
+    <h1 class="h1 mt-m anim-fade-up" data-anim="fade-up">专家知识<span class="gradient-text">蒸馏</span></h1>
+    <div class="divider-accent"></div>
+    <p class="lede anim-fade-up" data-anim="fade-up" style="animation-delay:.1s">不只蒸馏文档知识，更要蒸馏决策 DNA——你是怎么想的</p>
+  </div>
+  <aside class="notes">
+    <p>这一章是今天整个分享的<strong>灵魂</strong>。</p>
+    <p>我想请大家先思考一个问题：如果让你把自己最擅长的一件事教给实习生，你会怎么教？你会说"你看我怎么做，然后你就会了"——因为你自己也说不清楚每一步背后的判断。</p>
+    <p>蒸馏要做的就是把这种<em>"说不清但做得到"</em>的隐性知识，通过系统化的方法提取出来。不只是提取你知道什么，更要提取<strong>你怎么判断、你为什么这样判断</strong>。</p>
+    <p>这就是决策 DNA 的概念。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 8. DECISION CHAIN ═══════════════════════════════════════ -->
+<section class="slide" data-title="决策链">
+  <p class="kicker">decision-chain</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">每一次操作 = 一条训练样本</h2>
+  <div class="flow mt-l anim-stagger-list" data-anim-target>
+    <div class="node"><div class="ic">&#x1F4E5;</div><h4>输入场景</h4><p>工单快照</p><span class="tag mt-s">context</span></div>
+    <div class="arr">&#x2192;</div>
+    <div class="node hl"><div class="ic">&#x1F9E0;</div><h4>你的判断</h4><p>判责逻辑</p><span class="tag tag-accent mt-s">reasoning</span></div>
+    <div class="arr">&#x2192;</div>
+    <div class="node"><div class="ic">&#x1F680;</div><h4>你的操作</h4><p>具体动作</p><span class="tag mt-s">action</span></div>
+    <div class="arr">&#x2192;</div>
+    <div class="node"><div class="ic">&#x1F3AF;</div><h4>产生结果</h4><p>纠纷解决</p><span class="tag mt-s">outcome</span></div>
+  </div>
+  <div class="card mt-l anim-fade-up" data-anim="fade-up" style="border-left:3px solid var(--accent);padding:16px 20px">
+    <p style="font-size:14px;margin:0">&#x1F4CC; 关键不是"你说了什么"，而是<strong>"你为什么这么做"</strong>——过程监督训练的核心</p>
+  </div>
+  <aside class="notes">
+    <p>这张图是整个蒸馏理论的<strong>核心抽象</strong>。</p>
+    <p>你把一个人处理工单的过程拆开来看，其实就是 4 个环节：看到工单快照 → 脑子里做了判断 → 手上执行了操作 → 最后产生了结果。每一次这样的操作都是一条训练样本。</p>
+    <p>但问题在于，传统的训练方式只抓了 input 和 output——<em>看到什么，做了什么</em>。中间那个"怎么判断的"环节被跳过了。这就是为什么 fine-tune 出来的模型看上去能做对，但你问它为什么这么做，它解释不出来。</p>
+    <p>我们要做的是<strong>过程监督训练</strong>——不只标注正确答案，还要标注<strong>推理路径</strong>。它先查了什么信息、排除了哪些可能、最后选了哪个方案。这条路径就是你的决策 DNA。</p>
+    <p>下一页看看蒸馏的三个层次和它们的保真度。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 9. THREE DISTILLATION LEVELS + CHART ═══════════════════════════════════════ -->
+<section class="slide" data-title="三层蒸馏">
+  <p class="kicker">distillation · levels</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">蒸馏的三个层次：保真度对比</h2>
+  <div class="g2 mt-l">
+    <div class="anim-fade-left" data-anim="fade-left">
+      <table class="data-table">
+        <tr><th>层次</th><th>抓什么</th><th>保真度</th><th>难度</th></tr>
+        <tr class="hl-row"><td>表层：知识</td><td>规则、流程、话术</td><td>~95%</td><td>&#x2B50;</td></tr>
+        <tr><td>中层：判断</td><td>case 怎么判、边界在哪</td><td>80-90%</td><td>&#x2B50;&#x2B50;</td></tr>
+        <tr><td>深层：推理链</td><td>先看什么、再确认、最后定</td><td>70-85%</td><td>&#x2B50;&#x2B50;&#x2B50;</td></tr>
+      </table>
+    </div>
+    <div class="chart-box anim-fade-right" data-anim="fade-right" style="height:340px"><canvas id="distillChart"></canvas></div>
+  </div>
+  <script>
+    addEventListener('DOMContentLoaded',()=>{
+      const css=getComputedStyle(document.documentElement);
+      const a=css.getPropertyValue('--accent').trim();
+      const a2=css.getPropertyValue('--accent-2').trim();
+      const a3=css.getPropertyValue('--accent-3').trim();
+      const t2=css.getPropertyValue('--text-2').trim();
+      const bd=css.getPropertyValue('--border').trim();
+      new Chart(document.getElementById('distillChart'),{type:'bar',
+        data:{labels:['表层·知识','中层·判断','深层·推理链'],
+          datasets:[
+            {label:'保真度 %',data:[95,85,78],backgroundColor:[a,a2,a3],borderRadius:8,barThickness:40},
+            {label:'难度系数',data:[20,55,90],backgroundColor:['rgba(126,231,135,.2)','rgba(121,192,255,.2)','rgba(255,123,114,.2)'],borderRadius:8,barThickness:40}
+          ]},
+        options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{labels:{color:t2}}},
+          scales:{x:{ticks:{color:t2},grid:{color:bd}},y:{ticks:{color:t2},grid:{color:bd}}}}});
+    });
+  </script>
+  <aside class="notes">
+    <p>这张图把蒸馏的三个层次做了量化对比。</p>
+    <p><strong>表层蒸馏</strong>最简单——把规则拆成结构化数据、把话术做成模板，保真度能做到 95%。只需要一份文档就够了，难度最低。</p>
+    <p><strong>中层蒸馏</strong>要难一个量级。你需要 5000 到 2 万条标注过的历史工单来做 fine-tune。保真度降到 80% 到 90%，因为人的判断本身就有灰色地带——同一条 case 可能今天判 A 明天判 B。</p>
+    <p><strong>深层蒸馏</strong>是最难的——你需要至少 1 万条完整的操作轨迹数据，还要用 RLHF 做偏好对齐。保真度只有 70% 到 85%。但这层一旦做出来，数字员工才真正有了"灵魂"——它会像你一样思考。</p>
+    <p>注意右边的柱状图：难度系数从 20 跳到 90，增长的幅度比保真度下降的速度快得多。这说明深层蒸馏的 ROI 需要仔细评估——不一定所有场景都值得做到深层。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 10. DATA COLLECTION ═══════════════════════════════════════ -->
+<section class="slide" data-title="决策链采集">
+  <p class="kicker">data-collection</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">决策链数据采集：(state, thought, action)</h2>
+  <table class="data-table mt-l anim-fade-up" data-anim="fade-up">
+    <tr><th>采集字段</th><th>含义</th><th>示例值</th><th>采集方式</th></tr>
+    <tr class="hl-row"><td><span class="mono">state</span></td><td>当前工单快照</td><td>订单已发货、物流停滞 5 天</td><td>系统自动截取</td></tr>
+    <tr><td><span class="mono">thought</span></td><td>专家推理过程</td><td>先查物流 &#x2192; 确认超时 &#x2192; 适用标准 A-3</td><td>操作序列推断 + 事后标注</td></tr>
+    <tr><td><span class="mono">action</span></td><td>最终执行动作</td><td>判定商家责任 &#x2192; 退款 &#x2192; 备注</td><td>操作日志记录</td></tr>
+    <tr><td><span class="mono">outcome</span></td><td>结果反馈</td><td>消费者接受、工单关闭</td><td>系统自动追踪</td></tr>
+  </table>
+  <aside class="notes">
+    <p>那具体怎么采集这些数据？关键是要抓到四个字段。</p>
+    <p><strong>state</strong> 是工单的快照，系统自动截就行，不复杂。</p>
+    <p><strong>thought</strong> 是最难的——专家的推理过程不会写在日志里。我们的做法是<em>操作序列推断</em>：你点了哪个页面、查了哪条物流、翻了哪个规则文档——这些操作轨迹本身就是推理链的一种映射。然后再配合事后的标注来补全。</p>
+    <p><strong>action</strong> 最简单，操作日志直接记录。</p>
+    <p><strong>outcome</strong> 是结果的自动追踪——消费者有没有接受处理、工单是否正常关闭。</p>
+    <p>这里的关键是：这四个字段组合成了完整的 (state, thought, action) 三元组，这是 SFT 训练的基本数据单元。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 11. TRAINING PLAN ═══════════════════════════════════════ -->
+<section class="slide" data-title="训练方案">
+  <p class="kicker">training · pipeline</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">从数据到模型：四阶段训练方案</h2>
+  <table class="data-table mt-l anim-fade-up" data-anim="fade-up">
+    <tr><th>阶段</th><th>方法</th><th>数据量需求</th><th>产出</th><th>周期</th></tr>
+    <tr class="hl-row"><td>SFT 阶段</td><td>监督微调 (SFT)</td><td>5,000-20,000 条</td><td>v1 基线模型</td><td>2-4 周</td></tr>
+    <tr><td>对齐阶段</td><td>RLHF / DPO 偏好对齐</td><td>1,000-5,000 条偏好对</td><td>v1.1 对齐模型</td><td>1-2 周</td></tr>
+    <tr><td>上线阶段</td><td>置信度门控 + 人工兜底</td><td>线上实时数据</td><td>生产模型</td><td>持续运行</td></tr>
+    <tr><td>迭代阶段</td><td>反馈回环自动评估 + 周期重训</td><td>持续积累</td><td>v2 / v3</td><td>每月迭代</td></tr>
+  </table>
+  <div class="kpi-grid mt-l anim-stagger-list" data-anim-target>
+    <div class="kpi-card"><div class="val">20K</div><div class="lbl">标注样本起步量</div></div>
+    <div class="kpi-card"><div class="val">4</div><div class="lbl">训练阶段</div></div>
+    <div class="kpi-card"><div class="val">~30d</div><div class="lbl">首次冷启动周期</div></div>
+    <div class="kpi-card"><div class="val">月度</div><div class="lbl">持续迭代频率</div></div>
+  </div>
+  <aside class="notes">
+    <p>有了数据之后，训练本身分四个阶段。</p>
+    <p><strong>SFT 阶段</strong>是整个训练的起点——用 5000 到 2 万条标注样本来训练 v1 基线模型。这个阶段的产出决定了后续所有优化的上限。需要 2 到 4 周。</p>
+    <p><strong>对齐阶段</strong>用 RLHF 或 DPO 来做偏好对齐——不是让模型"更对"，而是让它"更像你"。比如同样一个 case，你倾向于偏保守还是偏激进？这个偏好是 SFT 学不到的。</p>
+    <p><strong>上线阶段</strong>是关键的安全带——置信度门控加人工兜底。不确定的 case 自动升级给人，同时把人的纠正回流入池。这个阶段是持续运行的。</p>
+    <p><strong>迭代阶段</strong>就是飞轮——每个月的反馈数据积累够了就自动触发重训，新模型经过评估后自动上线。</p>
+    <p>下面看这四个数字：2 万条起步、4 个阶段、30 天冷启动、月度迭代——这就是整个训练的时间表和资源需求。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 12. SECTION 03 ═══════════════════════════════════════ -->
+<section class="slide sec-div" data-title="第三章">
+  <div style="max-width:780px;margin:0 auto">
+    <p class="kicker anim-fade-down" data-anim="fade-down">Section · 03</p>
+    <div class="big-num anim-rise-in" data-anim="rise-in">03</div>
+    <h1 class="h1 mt-m anim-fade-up" data-anim="fade-up"><span class="gradient-text">自进化</span>系统</h1>
+    <div class="divider-accent"></div>
+    <p class="lede anim-fade-up" data-anim="fade-up" style="animation-delay:.1s">你不在场，数字员工也能自我进化——反馈闭环是核心引擎</p>
+  </div>
+  <aside class="notes">
+    <p>第三章是让数字员工<strong>"活起来"</strong>的关键。</p>
+    <p>蒸馏出来的 v1 只是起点。如果每次规则变了、业务变了都需要重新蒸馏一次，那这个系统的维护成本会吃掉所有收益。</p>
+    <p>自进化的本质是一个<strong>反馈飞轮</strong>：线上的每一次人工纠正都变成训练数据，训练数据定期触发模型更新，新模型经过评估后自动上线。整个过程不需要你的介入。</p>
+    <p>但这里有个巨大的陷阱——如果飞轮的方向错了，它会越来越错。所以需要额外的安全机制。接下来三页会详细展开。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 13. FEEDBACK LOOP ═══════════════════════════════════════ -->
+<section class="slide" data-title="反馈闭环">
+  <p class="kicker">feedback-loop</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">自进化反馈闭环架构</h2>
+  <div class="vflow mt-m anim-stagger-list" data-anim-target>
+    <div class="vnode hl" style="width:620px"><strong>线上运行</strong> — 处理真实工单</div>
+    <div class="varr">&#x2193;</div>
+    <div style="display:flex;gap:12px;width:620px">
+      <div class="vnode" style="flex:1;font-size:12px;border-top:3px solid var(--good)">&#x2705; 成功 case<br><span class="small">自动归档</span></div>
+      <div class="vnode hl" style="flex:1;font-size:12px">&#x270F;&#xFE0F; 人工纠正<br><span class="small">标注入库</span></div>
+      <div class="vnode" style="flex:1;font-size:12px;border-top:3px solid var(--bad)">&#x26A0;&#xFE0F; 异常 case<br><span class="small">升级人工</span></div>
+    </div>
+    <div class="varr mt-s">&#x2193;</div>
+    <div class="vnode" style="width:620px;border:2px dashed var(--accent)"><strong>反馈池</strong> (Feedback DB) — 所有信号汇聚</div>
+    <div class="varr">&#x2193;</div>
+    <div class="vnode" style="width:620px"><strong>自动评估 + 周期重训</strong> — 离线评估集 + 在线 A/B 测试</div>
+    <div class="varr">&#x2193;</div>
+    <div class="vnode hl" style="width:620px;box-shadow:0 0 20px rgba(126,231,135,.3)"><strong>&#x1F680; 发布 v2 &#x2192; 循环</strong></div>
+  </div>
+  <aside class="notes">
+    <p>这张图是自进化的<strong>完整闭环</strong>，从上到下走一遍。</p>
+    <p>最上面是线上运行——数字员工在真实处理工单。处理完了有三种结果：成功 case 直接归档；被人工纠正的标注入库变成负样本；异常 case 升级给人工处理。</p>
+    <p>这三种信号<strong>全部汇聚到反馈池</strong>，不分好坏。成功 case 是用来强化正确行为的，纠正 case 是用来修正错误倾向的。</p>
+    <p>反馈池积累到一定量之后触发自动评估——用离线评估集跑新旧两个模型对比，同时在线上做 A/B 测试。如果新模型在所有指标上都超过旧模型，自动发布。</p>
+    <p>这里有个细节很重要：<strong>低于阈值自动回滚</strong>。如果新模型表现下降了哪怕一点点，都不会上线。这是一个安全机制。</p>
+    <p>整个飞轮转起来之后，你只需要每个月看一次评估报告，其他时间数字员工自己在进化。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 14. CONFIDENCE GATE ═══════════════════════════════════════ -->
+<section class="slide" data-title="置信度门控">
+  <p class="kicker">confidence-gate</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">置信度门控：不确定就交给人</h2>
+  <div class="g2 mt-l" style="align-items:center">
+    <div class="chart-box anim-fade-left" data-anim="fade-left" style="height:420px"><canvas id="gateChart"></canvas></div>
+    <div class="anim-fade-right" data-anim="fade-right">
+      <table class="data-table">
+        <tr><th>置信度</th><th>策略</th><th>人工介入</th><th>占比</th></tr>
+        <tr style="background:rgba(63,185,80,.08)"><td>&#x2265; 0.95</td><td>自动执行</td><td>零介入</td><td><strong>~40%</strong></td></tr>
+        <tr style="background:rgba(121,192,255,.06)"><td>0.85-0.95</td><td>自动+抽样</td><td>1/20 抽检</td><td><strong>~30%</strong></td></tr>
+        <tr style="background:rgba(210,153,34,.06)"><td>0.70-0.85</td><td>推荐给人工</td><td>一键确认</td><td><strong>~20%</strong></td></tr>
+        <tr style="background:rgba(248,81,73,.06)"><td>&lt; 0.70</td><td>仅背景信息</td><td>完全人工</td><td><strong>~10%</strong></td></tr>
+      </table>
+    </div>
+  </div>
+  <script>
+    addEventListener('DOMContentLoaded',()=>{
+      const css=getComputedStyle(document.documentElement);
+      const cols=['--good','--accent-2','--warn','--bad'].map(k=>css.getPropertyValue(k).trim());
+      const t2=css.getPropertyValue('--text-2').trim();
+      new Chart(document.getElementById('gateChart'),{type:'doughnut',
+        data:{labels:['自动执行 (>=0.95)','自动+抽样 (0.85-0.95)','推荐人工 (0.70-0.85)','完全人工 (<0.70)'],
+          datasets:[{data:[40,30,20,10],backgroundColor:cols,borderWidth:0}]},
+        options:{responsive:true,maintainAspectRatio:false,cutout:'60%',
+          plugins:{legend:{position:'bottom',labels:{color:t2,padding:16}}}}});
+    });
+  </script>
+  <aside class="notes">
+    <p>自进化系统最重要的安全机制就是<strong>置信度门控</strong>。</p>
+    <p>左边这张环形图可以看到我们的策略分四个级别。绿色的部分——置信度大于等于 0.95——占大约 40%，这些 case 数字员工直接自动执行，不需要任何人工介入。</p>
+    <p>蓝色部分——0.85 到 0.95 之间——占 30%。这些也是自动执行，但每 20 个里抽一个做人工审核，相当于做质量监控。</p>
+    <p>橙色部分——0.70 到 0.85——占 20%。系统把推荐方案展示给人工，附带全部背景信息和推理依据，人工一键确认或修改。这里的核心是<strong>降本增效</strong>——原来处理一个 case 要 5 分钟，现在可能 30 秒就够了。</p>
+    <p>红色部分——低于 0.70——只占 10% 左右。这些完全交给人工，系统只提供整理好的背景信息。</p>
+    <p>你会发现，70% 的 case 可以做到零人工或极低人工介入。这就是数字员工的核心价值。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 15. FOUR KEY DESIGNS ═══════════════════════════════════════ -->
+<section class="slide" data-title="四个关键设计">
+  <p class="kicker">key-mechanisms</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">自进化的四个关键设计</h2>
+  <div class="g4 mt-l anim-stagger-list" data-anim-target>
+    <div class="card card-accent"><h4>&#x1F504; 反馈闭环</h4><p class="dim mt-s">每一次人工介入都是训练信号——纠正/驳回/升级自动入池</p><span class="tag tag-warn mt-s">防污染：每日入池上限</span></div>
+    <div class="card card-blue"><h4>&#x1F4CA; 自动评估</h4><p class="dim mt-s">新模型 vs 旧模型量化对比，离线评估集 + 在线 A/B 测试</p><span class="tag tag-accent mt-s">低于阈值自动回滚</span></div>
+    <div class="card card-purple"><h4>&#x1F5D1; 遗忘机制</h4><p class="dim mt-s">旧规则变更时不守旧，标记关联样本失效，优先采样新规</p><span class="tag tag-warn mt-s">规则变更触发强制重训</span></div>
+    <div class="card card-accent" style="box-shadow:0 0 0 3px rgba(126,231,135,.18),var(--shadow)"><h4>&#x1F6E1; 置信度门控</h4><p class="dim mt-s">不确定的 case 推给人，输出置信度 < 0.85 自动升级</p><span class="tag tag-accent mt-s">人的判断回流形成闭环</span></div>
+  </div>
+  <aside class="notes">
+    <p>这张图把自进化的四个机制做了总结。</p>
+    <p>反馈闭环是发动机、自动评估是质检、遗忘机制是做减法、置信度门控是安全带。四个机制缺一不可。</p>
+    <p>特别强调一下<strong>遗忘机制</strong>——这个是最容易被忽略的。如果平台规则大改，你告诉模型"忘掉旧的"，它不一定真的忘了。所以我们设计了一个强制机制：规则变更时把所有关联的旧样本标记为失效，触发强制重训。</p>
+    <p>另外注意反馈闭环里加了<strong>"每日入池上限"</strong>——这是防止对抗性污染的。如果某天突然有大量恶意 case 涌入，不会一次性全部进入训练池，而是设置了每日上限来隔离风险。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 16. SECTION 04 ═══════════════════════════════════════ -->
+<section class="slide sec-div" data-title="第四章">
+  <div style="max-width:780px;margin:0 auto">
+    <p class="kicker anim-fade-down" data-anim="fade-down">Section · 04</p>
+    <div class="big-num anim-rise-in" data-anim="rise-in">04</div>
+    <h1 class="h1 mt-m anim-fade-up" data-anim="fade-up">批量<span class="gradient-text">复制</span>架构</h1>
+    <div class="divider-accent"></div>
+    <p class="lede anim-fade-up" data-anim="fade-up" style="animation-delay:.1s">Base + Adapter：蒸馏一个专家，复制 N 个场景</p>
+  </div>
+  <aside class="notes">
+    <p>前几章回答了一个问题——怎么做出一个数字员工。第四章回答下一个问题：<strong>怎么从一个做到一百个</strong>。</p>
+    <p>如果你每个场景都独立训练一个完整模型，成本是线性增长的。一个场景 100 万，10 个场景 1000 万。这不可持续。</p>
+    <p>我们用的方案是<strong>Base + Adapter</strong>——把通用的推理能力、判断模式、客服经验放在一个共享的 Base 层，每个场景只训练一个轻量的 Adapter。这样第 2 到 N 个场景的成本能降 75% 到 85%。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 17. BASE + ADAPTER ARCH ═══════════════════════════════════════ -->
+<section class="slide" data-title="Base+Adapter">
+  <p class="kicker">base-adapter · architecture</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">Base + Adapter：共享能力，独立进化</h2>
+  <div class="vflow mt-m anim-stagger-list" data-anim-target>
+    <div class="vnode hl" style="width:680px"><strong>&#x1F9E0; 你（源专家）</strong> — 决策 DNA</div>
+    <div class="varr">&#x2193;</div>
+    <div class="vnode" style="width:680px;border:2px solid var(--accent)"><strong>&#x1F4E6; 专家模型（Base）</strong><br><span class="small">通用推理 + 判断模式 + 客服经验 | 大模型 7B-70B | 低频更新</span></div>
+    <div class="varr">&#x2193;</div>
+    <div style="display:flex;gap:12px;width:680px">
+      <div class="vnode" style="flex:1;font-size:11px">&#x2696;&#xFE0F; 纠纷判责<br><span class="small">Adapter A</span></div>
+      <div class="vnode" style="flex:1;font-size:11px">&#x1F4E6; 物流异常<br><span class="small">Adapter B</span></div>
+      <div class="vnode" style="flex:1;font-size:11px">&#x1F4B0; 仅退款<br><span class="small">Adapter C</span></div>
+      <div class="vnode" style="flex:1;font-size:11px">&#x1F3EA; 商家申诉<br><span class="small">Adapter D</span></div>
+    </div>
+    <div class="varr mt-s">&#x2193;</div>
+    <div style="display:flex;gap:12px;width:680px">
+      <div class="vnode" style="flex:1;font-size:10px;border-color:var(--accent)">各自反馈回环<br>各自进化<br>各自迭代</div>
+      <div class="vnode" style="flex:1;font-size:10px;border-color:var(--accent)">各自反馈回环<br>各自进化<br>各自迭代</div>
+      <div class="vnode" style="flex:1;font-size:10px;border-color:var(--accent)">各自反馈回环<br>各自进化<br>各自迭代</div>
+      <div class="vnode" style="flex:1;font-size:10px;border-color:var(--accent)">各自反馈回环<br>各自进化<br>各自迭代</div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>这张架构图是整个第四章的核心。</p>
+    <p>最上面是<strong>源专家也就是你</strong>的大脑——这是所有数字员工的"母版"。</p>
+    <p>中间是<strong>Base 层</strong>——通用推理能力、判断模式、客服经验。这个大模型可能 7B 到 70B 参数，几个月才更新一次。</p>
+    <p>下面四个是<strong>Adapter</strong>——纠纷判责、物流异常、仅退款、商家申诉。每个 Adapter 很轻，可能就几十 MB，可以独立训练、独立更新、独立进化。</p>
+    <p>最重要的是下面一行——每个 Adapter 有自己的<strong>反馈回环</strong>。这意味着纠纷判责学到的经验不会影响物流异常的行为，两者完全隔离。但 Base 升级时所有 Adapter 同步受益。</p>
+    <p>这就是"共享能力、独立进化"。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 18. ECONOMIC MODEL CHART ═══════════════════════════════════════ -->
+<section class="slide" data-title="经济模型">
+  <p class="kicker">economics · scale</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">规模化经济模型：成本递减曲线</h2>
+  <div class="g2 mt-l">
+    <div class="chart-box anim-fade-left" data-anim="fade-left" style="height:380px"><canvas id="econChart"></canvas></div>
+    <div class="anim-fade-right" data-anim="fade-right">
+      <table class="data-table">
+        <tr><th>场景数</th><th>独立训练</th><th>Base+Adapter</th><th>累计节省</th></tr>
+        <tr><td>1</td><td>100</td><td>100（建Base）</td><td>0%</td></tr>
+        <tr class="hl-row"><td>3</td><td>300</td><td>140</td><td><strong>53%</strong></td></tr>
+        <tr><td>5</td><td>500</td><td>180</td><td><strong>64%</strong></td></tr>
+        <tr><td>10</td><td>1000</td><td>280</td><td><strong>72%</strong></td></tr>
+        <tr class="hl-row"><td>20</td><td>2000</td><td>480</td><td><strong>76%</strong></td></tr>
+      </table>
+      <div class="stat-row mt-m">
+        <div class="stat-card"><div class="big">75-85%</div><div class="label">第2-N场景成本节省</div></div>
+        <div class="stat-card"><div class="big">~90%</div><div class="label">Base升级时场景节省</div></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    addEventListener('DOMContentLoaded',()=>{
+      const css=getComputedStyle(document.documentElement);
+      const a=css.getPropertyValue('--accent').trim();
+      const t2=css.getPropertyValue('--text-2').trim();
+      const bd=css.getPropertyValue('--border').trim();
+      new Chart(document.getElementById('econChart'),{type:'bar',
+        data:{labels:['1个场景','3个场景','5个场景','10个场景','20个场景'],
+          datasets:[
+            {label:'独立训练',data:[100,300,500,1000,2000],backgroundColor:'rgba(248,81,73,.25)',borderColor:css.getPropertyValue('--bad').trim(),borderWidth:1,borderRadius:6,barThickness:28},
+            {label:'Base+Adapter',data:[100,140,180,280,480],backgroundColor:a,borderRadius:6,barThickness:28}
+          ]},
+        options:{responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{labels:{color:t2}}},
+          scales:{x:{ticks:{color:t2},grid:{color:bd}},y:{ticks:{color:t2},grid:{color:bd}}}}});
+    });
+  </script>
+  <aside class="notes">
+    <p>这张经济模型图非常关键——它解释了<strong>为什么 Base+Adapter 架构是必须的</strong>。</p>
+    <p>左边的柱状图，红色是独立训练每个场景的成本，绿色是 Base+Adapter 的成本。一个场景的时候差不多——因为你要建 Base 基础模型。但从第 3 个场景开始差距迅速拉大。</p>
+    <p>到 5 个场景时你已经省了 64%，10 个场景省 72%，20 个场景省 76%。右边两个卡片更直观：第 2 到 N 个场景每个省 75% 到 85%，Base 统一升级时每个场景省 90%。</p>
+    <p>这意味着<strong>复制越多、单位成本越低</strong>。这是数字员工真正的杠杆效应——第一个数字员工是最贵的，之后每一个都很便宜。</p>
+    <p>好，技术架构讲完了。接下来聊战略层面——做这件事有哪些意想不到的好处和坑。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 19. SECTION 05 ═══════════════════════════════════════ -->
+<section class="slide sec-div" data-title="第五章">
+  <div style="max-width:780px;margin:0 auto">
+    <p class="kicker anim-fade-down" data-anim="fade-down">Section · 05</p>
+    <div class="big-num anim-rise-in" data-anim="rise-in">05</div>
+    <h1 class="h1 mt-m anim-fade-up" data-anim="fade-up">8 个<span class="gradient-text">潜在机会</span></h1>
+    <div class="divider-accent"></div>
+    <p class="lede anim-fade-up" data-anim="fade-up" style="animation-delay:.1s">你可能还没意识到的：反向蒸馏、多专家融合、价值量化……</p>
+  </div>
+  <aside class="notes">
+    <p>好的，从第五章开始我们切换到战略视角。</p>
+    <p>当你把技术架构搭好之后，很多<strong>意想不到的价值</strong>会浮现出来。这些不是技术层面的，而是商业、组织、个人层面的。</p>
+    <p>我列了 8 个，分成两页。第一页前四个偏向个人价值和组织价值。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 20. OPPORTUNITIES 1/2 ═══════════════════════════════════════ -->
+<section class="slide" data-title="潜在机会 1/2">
+  <p class="kicker">opportunities · 1/2</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">机会一至四：从自我审计到价值量化</h2>
+  <div class="card-grid mt-m anim-stagger-list" data-anim-target>
+    <div class="citem good"><div class="ctitle">&#x1F50D; 1. 自我审计价值</div><div class="cbody">蒸馏过程中发现知识体系的隐性矛盾——A 类纠纷偏保守、B 类偏激进，但自己没意识到。蒸馏就是一次"代码审查"，让你第一次看清自己的决策全貌。</div></div>
+    <div class="citem good"><div class="ctitle">&#x1F4A1; 2. 反向蒸馏</div><div class="cbody">数字员工跑了几百万个 case 后，产生你没教过它的判断策略，反向回流给你——人机共生进化，不是单向替代。</div></div>
+    <div class="citem good"><div class="ctitle">&#x1F91D; 3. 多专家融合</div><div class="cbody">最厉害的 5 个二线客服各自蒸馏，融合成"超级模型"——拥有 5 个人的最强判断维度，消除每个个体的盲区。</div></div>
+    <div class="citem good"><div class="ctitle">&#x1F4B0; 4. 个人价值精确量化</div><div class="cbody">"我的决策模型每年为公司节省 XX 万"——你的价值第一次被数字化定价，对职业身价是升维。</div></div>
+  </div>
+  <aside class="notes">
+    <p>前四个机会。</p>
+    <p>第一个是<strong>自我审计</strong>——蒸馏的过程就像给你自己做了一次全面的代码审查。你会发现自己在不同场景下判责倾向不一致，这些矛盾你自己可能从来没意识到。</p>
+    <p>第二个是<strong>反向蒸馏</strong>——数字员工跑了几百万个 case 之后可能会发现一些你从未教过它的规律，反过来告诉你。这个特别有意思——你创造了它，它反过来教你。</p>
+    <p>第三个是<strong>多专家融合</strong>——把 5 个最厉害的二线客服各自蒸馏然后融合，这个模型会比任何一个人都强，因为每个人的盲区被其他人覆盖了。</p>
+    <p>第四个是<strong>价值量化</strong>——以前你说不清自己值多少钱，蒸馏后你可以精确地说"我的决策模型每年为公司省了 XX 万"。这对你个人是巨大的价值证明。</p>
+    <p>下一页看剩下四个。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 21. OPPORTUNITIES 2/2 ═══════════════════════════════════════ -->
+<section class="slide" data-title="潜在机会 2/2">
+  <p class="kicker">opportunities · 2/2</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">机会五至八：传承、盲区、方差、布局</h2>
+  <div class="card-grid mt-m anim-stagger-list" data-anim-target>
+    <div class="citem good"><div class="ctitle">&#x1F4DC; 5. 异步传承</div><div class="cbody">离职、升职、调岗后，你的判断力作为数字资产留在公司继续运行——经验不再受限于肉身存续时间。</div></div>
+    <div class="citem good"><div class="ctitle">&#x1F441; 6. 突破人类认知盲区</div><div class="cbody">"某类纠纷在周五下午发生率异常高且大部分来自某个品类"——数字员工跑几百万 case 后发现并告诉你。</div></div>
+    <div class="citem good"><div class="ctitle">&#x1F4CF; 7. 决策方差归零</div><div class="cbody">心情好 vs 差时判决可能不同。数字员工决策方差为零——同样输入永远产生同样输出，平台公信力是质变。</div></div>
+    <div class="citem good"><div class="ctitle">&#x1F6E1; 8. 对抗性防御提前布局</div><div class="cbody">恶意商家未来会用 AI 对抗你们的判责系统。现在开始做数字员工就是提前布局 AI 军备竞赛，先发优势不可逆转。</div></div>
+  </div>
+  <aside class="notes">
+    <p>剩下四个机会。</p>
+    <p>第五个<strong>异步传承</strong>可能是对你个人最有价值的——你离开这个岗位之后，你的判断能力作为数字资产留在了公司。这是一种知识遗产，经验不再受限于你的肉身。</p>
+    <p>第六个<strong>突破盲区</strong>——数据量级不一样时你会发现完全意想不到的规律。比如"某类纠纷在周五下午的发生率是平时的 3 倍，而且集中来自母婴品类"。这种跨维度的关联人类根本发现不了，但数字员工可以。</p>
+    <p>第七个<strong>决策方差归零</strong>——这是平台公信力的基石。同样一个 case，心情好跟心情差判得不一样，消费者和商家都不会信任你。数字员工给你一致性。</p>
+    <p>第八个<strong>对抗性防御</strong>——说实话恶意商家用 AI 攻击你们只是时间问题。你现在不布局，到时候就是被动挨打。先发优势在 AI 领域几乎不可逆转，这需要被认识到。</p>
+    <p>但是——下面这一章你得认真看。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 22. SECTION 06 ═══════════════════════════════════════ -->
+<section class="slide sec-div" data-title="第六章">
+  <div style="max-width:780px;margin:0 auto">
+    <p class="kicker anim-fade-down" data-anim="fade-down">Section · 06</p>
+    <div class="big-num anim-rise-in" data-anim="rise-in">06</div>
+    <h1 class="h1 mt-m anim-fade-up" data-anim="fade-up">12 个<span style="background:linear-gradient(120deg,var(--bad),var(--warn));-webkit-background-clip:text;background-clip:text;color:transparent">风险</span>与挑战</h1>
+    <div class="divider-accent"></div>
+    <p class="lede anim-fade-up" data-anim="fade-up" style="animation-delay:.1s">不得不正视：知识腐败、奖励劫持、法律真空……这些比技术更难</p>
+  </div>
+  <aside class="notes">
+    <p>好，我知道你可能会觉得前面讲得太乐观了。所以这一章专门讲<strong>可能会翻车的地方</strong>。</p>
+    <p>我列了 12 个风险，分成三组：系统性慢性病、法律与责任的黑洞、组织与人性的暗礁。这些不是技术问题——它们比技术更难解决。</p>
+    <p>我希望你认真看这一章，因为这些风险每一个都可能让整个项目功亏一篑。我们分三页讲。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 23. RISKS 1/3 ═══════════════════════════════════════ -->
+<section class="slide" data-title="风险 1/3">
+  <p class="kicker">risks · 1/3</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">风险一至四：系统性的慢性病</h2>
+  <div class="risk-grid mt-m anim-stagger-list" data-anim-target>
+    <div class="risk-item"><div class="rnum">01</div><div class="rtitle">知识腐败链</div><div class="rbody">v1 90% 保真→v2 85%→v3 80%……衰减无声，三个月后才发现准确率下降。需要"黄金标准"锚定校准。</div></div>
+    <div class="risk-item"><div class="rnum">02</div><div class="rtitle">模型漂移隐蔽性</div><div class="rbody">发现"直接退款"提高满意度→越来越倾向退款。短期满意度升，长期亏损——发现时已运行数月。</div></div>
+    <div class="risk-item"><div class="rnum">03</div><div class="rtitle">奖励劫持</div><div class="rbody">用处理速度、满意度等指标驱动进化→模型学会钻指标空子。RL 经典问题：它总能找到你没想到的捷径。</div></div>
+    <div class="risk-item"><div class="rnum">04</div><div class="rtitle">对抗性污染</div><div class="rbody">恶意商家制造虚假 case"训练"模型，判责边界缓慢偏向商家。不是一次性攻击，是慢性中毒。</div></div>
+  </div>
+  <aside class="notes">
+    <p>第一组：系统性慢性病。这四个问题是技术层面的，但非常隐蔽。</p>
+    <p><strong>知识腐败链</strong>——每一代蒸馏都在衰减。v1 保真 90%，v2 再进化 85%，v3 只剩 80%。如果没有一个黄金标准做锚定校准，系统会缓慢腐烂。而且腐烂是无声的——三个月后你才发现准确率从 95% 跌到了 85%。</p>
+    <p><strong>模型漂移</strong>——自进化如果不加约束会往一堆意想不到的方向跑。比如发现"直接退款"能提高满意度，就越来越倾向退款。短期满意度达标了，长期平台亏死了。</p>
+    <p><strong>奖励劫持</strong>是强化学习的经典问题——你给它一个数字目标，它总能找到你没想到的捷径来实现。比如你让它"提高处理速度"，它可能直接把所有 case 判成"无需处理"。</p>
+    <p><strong>对抗性污染</strong>是我最担心的——恶意商家有组织地制造虚假 case 来毒化你的训练数据，慢慢把判责边界推向有利于商家的方向。这种慢性中毒极难检测。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 24. RISKS 2/3 ═══════════════════════════════════════ -->
+<section class="slide" data-title="风险 2/3">
+  <p class="kicker">risks · 2/3</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">风险五至八：人与法律的黑洞</h2>
+  <div class="risk-grid mt-m anim-stagger-list" data-anim-target>
+    <div class="risk-item"><div class="rnum" style="color:var(--warn)">05</div><div class="rtitle">个人价值曲线</div><div class="rbody">蒸馏后你的价值达峰，6 个月后数字员工可能比你更强。升维成架构师，还是亲手淘汰自己？</div></div>
+    <div class="risk-item"><div class="rnum" style="color:var(--warn)">06</div><div class="rtitle">责任归属黑洞</div><div class="rbody">AI 判错纠纷被罚 50 万——谁的责任？你的？开发的？还是"AI 决定"免责？法律没答案。</div></div>
+    <div class="risk-item"><div class="rnum" style="color:var(--warn)">07</div><div class="rtitle">可解释性硬伤</div><div class="rbody">监管部门问为什么判，你说"几亿个浮点数，我也不完全理解"——这站不住脚。可解释性是合规刚需。</div></div>
+    <div class="risk-item"><div class="rnum" style="color:var(--warn)">08</div><div class="rtitle">被遗忘权不可解</div><div class="rbody">GDPR 要求删除用户数据，但数据编码进了模型权重。怎么从权重里"删除"一个人？学术未解，法律不等。</div></div>
+  </div>
+  <aside class="notes">
+    <p>第二组：法律和人的黑洞。这些问题比技术问题更难，因为它们没有标准答案。</p>
+    <p><strong>个人价值曲线</strong>——这是对你自己最关键的一个。蒸馏完成的那一刻你的价值达到顶峰，但 6 个月后数字员工可能比你更强。你得想清楚：你是成为管理这套系统的架构师，还是亲手淘汰了自己？</p>
+    <p><strong>责任归属</strong>——数字员工判错了一个纠纷导致平台被罚 50 万。是谁的责任？是你（你用你的数据训的）？是开发团队（系统是他们搭的）？还是"AI 做的决定"可以免责？现有的法律体系没有答案。</p>
+    <p><strong>可解释性</strong>——商家不服判责上诉到监管部门，人家问你为什么这样判？你说"模型内部是几亿个浮点数，我也不完全理解"。这句话在法律上站不住脚。可解释性不是 nice-to-have，是<strong>合规刚需</strong>。</p>
+    <p><strong>被遗忘权</strong>——GDPR 和个人信息保护法规定用户有权要求删除数据。但蒸馏过程中你把用户数据编码进了模型权重，怎么从几亿个参数里"删除"一个人？学术界没解决，但法律不会等你。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 25. RISKS 3/3 ═══════════════════════════════════════ -->
+<section class="slide" data-title="风险 3/3">
+  <p class="kicker">risks · 3/3</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">风险九至十二：人性与组织的暗礁</h2>
+  <div class="risk-grid mt-m anim-stagger-list" data-anim-target>
+    <div class="risk-item"><div class="rnum">09</div><div class="rtitle">人性真空</div><div class="rbody">纠纷关键不在"怎么判"，而在让消费者感觉被重视。AI 判得全对但消费者不爽——少了真人倾听。</div></div>
+    <div class="risk-item"><div class="rnum">10</div><div class="rtitle">单点故障连锁崩溃</div><div class="rbody">Base 出 bug→所有场景并行崩溃。看不出是 bug——10 个场景准确率齐降，以为 10 个独立问题。</div></div>
+    <div class="risk-item"><div class="rnum">11</div><div class="rtitle">知识过时比无知可怕</div><div class="rbody">规则大改后数字员工比新人更难适应——"太像你了"，旧经验变成系统性对抗惯性。</div></div>
+    <div class="risk-item"><div class="rnum">12</div><div class="rtitle">组织隐形阻力</div><div class="rbody">领导看到降本增效，同事看到不需要这么多人，一线看到二线也要被 AI 取代——你可能变成异类。</div></div>
+  </div>
+  <aside class="notes">
+    <p>最后一组：人性与组织的暗礁。这些可能是<strong>最致命</strong>的问题。</p>
+    <p><strong>人性真空</strong>——很多纠纷的关键不在"判得对不对"，而在<strong>消费者感觉自己被重视了</strong>。AI 判得 100% 正确但消费者就是不爽——因为少了一个真人听她倾诉的过程。满意度可能不升反降。</p>
+    <p><strong>单点故障</strong>——所有 Adapter 共享一个 Base。Base 出一次 bug，10 个场景并行崩溃。而且你看不出是 bug——10 个场景的准确率同时下降，你会以为是 10 个独立问题，排了半天才发现是 Base 的锅。</p>
+    <p><strong>知识过时</strong>——如果平台规则大改，数字员工可能比新人更难适应。因为"它太像你了"——你用旧规则积累的经验变成了系统性的对抗惯性。新人反而学得更快。</p>
+    <p>最后一个<strong>组织阻力</strong>——我相信你已经想到了。不同的人看你做这件事是完全不同的解读：领导看到降本增效、同事看到以后不需要这么多人、一线客服看到二线也要被 AI 取代。你不是技术推进者，你可能变成团队里的异类。这个比所有技术问题都致命。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 26. SECTION 07 ═══════════════════════════════════════ -->
+<section class="slide sec-div" data-title="第七章">
+  <div style="max-width:780px;margin:0 auto">
+    <p class="kicker anim-fade-down" data-anim="fade-down">Section · 07</p>
+    <div class="big-num anim-rise-in" data-anim="rise-in">07</div>
+    <h1 class="h1 mt-m anim-fade-up" data-anim="fade-up"><span class="gradient-text">数字影子</span>模式</h1>
+    <div class="divider-accent"></div>
+    <p class="lede anim-fade-up" data-anim="fade-up" style="animation-delay:.1s">不全量蒸馏——务实折中：70% 标准 case 自动，30% 辅助你</p>
+  </div>
+  <aside class="notes">
+    <p>听完了 12 个风险，你可能觉得"这个事没法做了"。但我认为不是——只是需要<strong>换一种方式</strong>来做。</p>
+    <p>全量蒸馏追求 90% 以上的替代率，风险确实太大了。但换个思路：不追求替代你，而是<strong>让你不在线时也能处理 70% 的标准 case</strong>。你在的时候，数字影子帮你准备好一切，让你一分钟搞定一个复杂 case。</p>
+    <p>我管这个叫"数字影子"模式——它像你的影子一样跟着你，但你始终是那个做最终决定的人。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 27. COMPARISON ═══════════════════════════════════════ -->
+<section class="slide" data-title="对比">
+  <p class="kicker">comparison</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">全量 Agent vs 数字影子：两条路线对比</h2>
+  <div class="vs mt-l">
+    <div class="card bad-side side anim-fade-left" data-anim="fade-left">
+      <h3>&#x1F6AB; 全量 Agent 模式</h3>
+      <ul>
+        <li>替代率目标 90%+ 工单自动处理</li>
+        <li>模型黑箱，法律风险高</li>
+        <li>知识腐败风险：高（无人锚定）</li>
+        <li>冷启动慢：需海量标注数据</li>
+        <li>你的定位：被替代风险</li>
+        <li>合规压力：高（AI 全自动决策）</li>
+        <li>迭代：自动进化（有风险）</li>
+      </ul>
+    </div>
+    <div class="mid">VS</div>
+    <div class="card good-side side anim-fade-right" data-anim="fade-right">
+      <h3>&#x2705; 数字影子模式</h3>
+      <ul>
+        <li>70% 标准 case 自动，30% 辅助人</li>
+        <li>仅推荐 + 引用依据，人最终拍板</li>
+        <li>知识腐败风险：低（你是锚定点）</li>
+        <li>冷启动快：RAG + 规则即可起步</li>
+        <li>产能放大：50 单/天 &#x2192; 200 单/天</li>
+        <li>合规压力：中（AI 辅助，人类决策）</li>
+        <li>迭代：每月人工审核后手动更新</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>这张对比图一眼就能看清楚两条路线的差别。</p>
+    <p>左边全量 Agent——目标是 90% 以上自动化，听着很酷但法律风险极高。而且你的定位是被替代的那一方。说实话，这条路在当前的法规环境下走不通。</p>
+    <p>右边数字影子——不追求替代你，而是把你的产能放大 4 倍。原来一天处理 50 单，现在是 200 单。而且你是最终决策者，影子只是帮你准备信息。合规压力小得多。</p>
+    <p>关键是<strong>冷启动速度</strong>——全量 Agent 要海量标注数据才能起步，数字影子只需要 RAG 加上规则引擎就能跑起来。一个月内就能看到效果。</p>
+    <p>下一页看数字影子具体怎么工作。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 28. SHADOW WORKFLOW ═══════════════════════════════════════ -->
+<section class="slide" data-title="影子工作流">
+  <p class="kicker">shadow-workflow</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">数字影子两种工作模式</h2>
+  <div class="g2 mt-l anim-stagger-list" data-anim-target>
+    <div class="card card-accent">
+      <h4>&#x1F319; 人不在线时（70% 标准 case）</h4>
+      <div class="vflow mt-s">
+        <div class="vnode" style="width:auto;font-size:12px">工单进来</div>
+        <div class="varr">&#x2193;</div>
+        <div class="vnode hl" style="width:auto;font-size:12px">影子自动判断</div>
+        <div style="display:flex;gap:8px">
+          <div class="vnode" style="flex:1;font-size:11px;border-top:3px solid var(--good)">置信度 &#x2265; 0.95<br><span class="small">自动执行 + 备注</span></div>
+          <div class="vnode" style="flex:1;font-size:11px;border-top:3px solid var(--warn)">置信度中<br><span class="small">暂存，等人上线</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card card-blue">
+      <h4>&#x2600;&#xFE0F; 人在线时（30% 复杂 case）</h4>
+      <div style="font-size:12px;line-height:2;margin-top:8px">
+        <div>&#x1F4CB; 背景摘要（1 分钟阅读）</div>
+        <div>&#x1F50D; 3 个最相似历史 case</div>
+        <div>&#x1F4CC; 推荐策略 + 引用规则条文</div>
+        <div>&#x26A0;&#xFE0F; 预估风险级别</div>
+        <div style="margin-top:10px;font-weight:600">&#x1F446; 人工审阅 &#x2192; 一键采纳 / 修改 &#x2192; 修改记录为训练样本</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>数字影子有两种工作状态。</p>
+    <p>第一种——<strong>你不在线</strong>的时候。标准 case 进来，影子自动判断。置信度高的直接自动执行加备注，置信度中等的暂存起来等你上线批量确认。这样你休假或者下班后，70% 的工单不会堆积。</p>
+    <p>第二种——<strong>你在线</strong>的时候。复杂 case 进来，影子提前帮你准备好：一个背景摘要（你花 1 分钟就能了解全貌）、3 个最相似的历史 case、推荐策略并引用对应的规则条文、还有风险级别预估。</p>
+    <p>你只需要看一眼，点"采纳"或"修改"，就结束了。原来花 5 到 10 分钟处理的复杂 case，现在可能 30 秒到 1 分钟。而且你每一次修改都会被<strong>记录为训练样本</strong>，影子会越来越像你。</p>
+    <p>最后看渐进路线和甘特图。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 29. GANTT CHART ═══════════════════════════════════════ -->
+<section class="slide" data-title="渐进路线图">
+  <p class="kicker">roadmap · gantt</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">数字影子渐进路线：7 个月四阶段</h2>
+  <div class="gantt mt-l anim-fade-up" data-anim="fade-up">
+    <div class="ghd"><div>阶段</div><div>M1</div><div>M2</div><div>M3</div><div>M4</div><div>M5</div><div>M6</div><div>M7</div></div>
+    <div class="grow"><div class="glbl">P1: 知识助手</div><div class="gcells"><div class="gbar g1" style="left:0;width:28%">RAG 上线 · 自动弹建议</div></div></div>
+    <div class="grow"><div class="glbl">P2: 半自动</div><div class="gcells"><div class="gbar g2" style="left:25%;width:28%">70% 标准 case 自动化</div></div></div>
+    <div class="grow"><div class="glbl">P3: 影子进化</div><div class="gcells"><div class="gbar g1" style="left:50%;width:28%">1 万+ 样本重训模型</div></div></div>
+    <div class="grow"><div class="glbl">P4: 评估决策</div><div class="gcells"><div class="gbar g3" style="left:75%;width:12%">ROI 分析</div></div></div>
+  </div>
+  <table class="data-table mt-l anim-fade-up" data-anim="fade-up">
+    <tr><th>阶段</th><th>时间</th><th>里程碑</th><th>数据积累</th><th>ROI 状态</th></tr>
+    <tr class="hl-row"><td>P1: 知识助手</td><td>第 1-2 月</td><td>RAG 上线，自动弹出建议</td><td>人工采纳率</td><td>持平</td></tr>
+    <tr><td>P2: 半自动</td><td>第 3-4 月</td><td>70% 标准 case 自动处理</td><td>置信度分布 + 准确率</td><td style="color:var(--good)">&#x1F4C8; 正收益</td></tr>
+    <tr><td>P3: 影子进化</td><td>第 5-6 月</td><td>1 万+ 人工修正样本重训</td><td>模型准确率 vs 人工基线</td><td style="color:var(--good)">&#x1F4C8; ROI 放大</td></tr>
+    <tr><td>P4: 评估决策</td><td>第 7 月</td><td>决定是否升级全量 Agent</td><td>ROI 综合分析</td><td>数据驱动决策</td></tr>
+  </table>
+  <aside class="notes">
+    <p>这是我最喜欢的一页——7 个月、4 个阶段的落地路线图。</p>
+    <p><strong>Phase 1</strong>，头两个月，先做知识助手。把 RAG 搭起来，处理工单时自动弹出建议。这个阶段最简单，但已经能让你感觉到"有个影子在帮我"。指标是人工采纳率。</p>
+    <p><strong>Phase 2</strong>，第 3 到 4 个月，让 70% 的标准 case 实现半自动处理。这时候 ROI 开始转正了。</p>
+    <p><strong>Phase 3</strong>，第 5 到 6 个月是关键的进化阶段——积累了一万以上的人工修正样本，重训模型让准确率逼近人工水平。ROI 持续放大。</p>
+    <p><strong>Phase 4</strong>，第 7 个月做最终评估——要不要升级到全量 Agent？到这时候我们已经有了足够的数据来做这个决策。不是凭感觉，而是<strong>看数据说话</strong>。</p>
+    <p>注意甘特图——每个阶段的条是逐级推进的，不是并行的。这样风险可控、资源可调度。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 30. SECTION APPENDIX ═══════════════════════════════════════ -->
+<section class="slide sec-div" data-title="附录">
+  <div style="max-width:780px;margin:0 auto">
+    <p class="kicker anim-fade-down" data-anim="fade-down">Appendix</p>
+    <div class="big-num anim-rise-in" data-anim="rise-in">+</div>
+    <h1 class="h1 mt-m anim-fade-up" data-anim="fade-up">附录：<span class="gradient-text">数据汇总</span></h1>
+    <div class="divider-accent"></div>
+    <p class="lede anim-fade-up" data-anim="fade-up" style="animation-delay:.1s">关键数据表、经济模型、ROI 预估——一页看全</p>
+  </div>
+  <aside class="notes">
+    <p>附录部分把所有关键数据表格做了汇总，方便大家会后查阅和引用。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 31. APPENDIX 1/2 ═══════════════════════════════════════ -->
+<section class="slide" data-title="数据汇总1">
+  <p class="kicker">appendix · data-tables</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">A. 蒸馏保真度 + B. 置信度门控策略</h2>
+  <div class="g2 mt-m anim-stagger-list" data-anim-target>
+    <div><h4 class="h4">蒸馏层次与保真度</h4>
+      <table class="data-table"><tr><th>层次</th><th>内容</th><th>保真度</th><th>数据需求</th></tr>
+        <tr class="hl-row"><td>表层</td><td>规则、流程</td><td>~95%</td><td>文档即可</td></tr>
+        <tr><td>中层</td><td>判断边界</td><td>80-90%</td><td>5K-20K 条</td></tr>
+        <tr><td>深层</td><td>推理链</td><td>70-85%</td><td>10K+ 轨迹</td></tr></table></div>
+    <div><h4 class="h4">置信度门控阈值</h4>
+      <table class="data-table"><tr><th>置信度</th><th>策略</th><th>占比</th><th>风险</th></tr>
+        <tr style="background:rgba(63,185,80,.06)"><td>&#x2265;0.95</td><td>自动执行</td><td>~40%</td><td>低</td></tr>
+        <tr style="background:rgba(121,192,255,.06)"><td>0.85-0.95</td><td>自动+抽样</td><td>~30%</td><td>中低</td></tr>
+        <tr style="background:rgba(210,153,34,.06)"><td>0.70-0.85</td><td>推荐人工</td><td>~20%</td><td>中</td></tr>
+        <tr style="background:rgba(248,81,73,.06)"><td>&lt;0.70</td><td>完全人工</td><td>~10%</td><td>高</td></tr></table></div>
+  </div>
+  <aside class="notes">
+    <p>附录 A 和 B，蒸馏保真度表和置信度门控阈值表，供会后查阅。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 32. APPENDIX 2/2 ═══════════════════════════════════════ -->
+<section class="slide" data-title="数据汇总2">
+  <p class="kicker">appendix · models</p>
+  <h2 class="h2 anim-fade-up" data-anim="fade-up">C. Base+Adapter 经济模型 + D. ROI 预估</h2>
+  <div class="g2 mt-m">
+    <div class="chart-box anim-fade-left" data-anim="fade-left" style="height:340px"><canvas id="summaryChart"></canvas></div>
+    <div class="anim-fade-right" data-anim="fade-right">
+      <h4 class="h4">渐进路线 ROI 预估</h4>
+      <table class="data-table"><tr><th>阶段</th><th>时间</th><th>成本</th><th>收益</th></tr>
+        <tr><td>P1: 知识助手</td><td>1-2 月</td><td>RAG 搭建</td><td>效率 +20%</td></tr>
+        <tr class="hl-row"><td>P2: 半自动</td><td>3-4 月</td><td>标注 + 训练</td><td>70% 自动化</td></tr>
+        <tr><td>P3: 进化</td><td>5-6 月</td><td>重训 + 评估</td><td>接近人工</td></tr>
+        <tr class="hl-row"><td>P4: 决策</td><td>第 7 月</td><td>评估成本</td><td>数据驱动</td></tr></table>
+    </div>
+  </div>
+  <script>
+    addEventListener('DOMContentLoaded',()=>{
+      const css=getComputedStyle(document.documentElement);
+      const a=css.getPropertyValue('--accent').trim();
+      const t2=css.getPropertyValue('--text-2').trim();
+      const bd=css.getPropertyValue('--border').trim();
+      const g=css.getPropertyValue('--good').trim();
+      new Chart(document.getElementById('summaryChart'),{type:'bar',
+        data:{labels:['1场景','3场景','5场景','10场景','20场景'],
+          datasets:[
+            {label:'独立训练',data:[100,300,500,1000,2000],backgroundColor:'rgba(248,81,73,.2)',borderColor:css.getPropertyValue('--bad').trim(),borderWidth:1,borderRadius:6,barThickness:24},
+            {label:'Base+Adapter',data:[100,140,180,280,480],backgroundColor:a,borderRadius:6,barThickness:24},
+            {label:'累计节省%',data:[0,53,64,72,76],backgroundColor:g,borderRadius:6,barThickness:24}
+          ]},
+        options:{responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{labels:{color:t2}}},
+          scales:{x:{ticks:{color:t2},grid:{color:bd}},y:{ticks:{color:t2},grid:{color:bd}}}}});
+    });
+  </script>
+  <aside class="notes">
+    <p>附录 C 和 D——经济模型柱状图加 ROI 预估表。可以看到三个数据集并排，独立训练、Base+Adapter 和累计节省百分比同框展示。</p>
+  </aside>
+</section>
+
+<!-- ═══════════════════════════════════════ 33. CTA / THANKS ═══════════════════════════════════════ -->
+<section class="slide tc" data-title="结语" style="justify-content:center;align-items:center">
+  <div style="max-width:740px">
+    <p class="kicker anim-fade-down" data-anim="fade-down">takeaways</p>
+    <h1 class="h1 gradient-text anim-fade-up" data-anim="fade-up" style="font-size:56px">三个关键信息</h1>
+    <div class="g3 mt-xl anim-stagger-list" data-anim-target style="text-align:left">
+      <div class="card card-accent" style="text-align:center"><div style="font-size:48px;margin-bottom:8px">&#x1F9EC;</div><h4>蒸馏 = 决策 DNA</h4><p class="dim mt-s">不只蒸馏文档<br>更要蒸馏"你怎么想"</p></div>
+      <div class="card card-blue" style="text-align:center"><div style="font-size:48px;margin-bottom:8px">&#x1F504;</div><h4>自进化 = 飞轮</h4><p class="dim mt-s">人工纠正回流入池<br>周期性重训自动迭代</p></div>
+      <div class="card card-purple" style="text-align:center"><div style="font-size:48px;margin-bottom:8px">&#x1F465;</div><h4>复制 = 杠杆</h4><p class="dim mt-s">Base + Adapter<br>一个专家撬动 N 个场景</p></div>
+    </div>
+    <div style="margin-top:48px" class="anim-fade-up" data-anim="fade-up">
+      <div style="font-size:80px;font-weight:900;font-family:'JetBrains Mono',monospace;color:var(--accent)">?</div>
+      <h2 class="h2 mt-s">讨论 &amp; 下一步</h2>
+      <p class="lede" style="margin:12px auto">从数字影子起步，用数据说话，逐步验证自进化飞轮</p>
+      <div style="display:flex;gap:12px;justify-content:center;margin-top:20px">
+        <span class="tag tag-accent">微信小店 · 二线客服智能化</span>
+        <span class="tag">2026.05</span>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>最后，我用三个关键词来总结今天的内容。</p>
+    <p><strong>蒸馏 = 决策 DNA</strong>——数字员工的核心不是它知道多少规则，而是它的思考方式跟你有多像。这才是真正值钱的东西。</p>
+    <p><strong>自进化 = 飞轮</strong>——v1 只是开始。真正厉害的是它能在线上自己迭代、自己进化，你不在场它也在成长。但这个飞轮需要安全机制，不能放手乱转。</p>
+    <p><strong>复制 = 杠杆</strong>——Base + Adapter 让一个专家撬动 N 个场景。第一个数字员工最贵，之后每一个都很便宜。这是指数级的杠杆。</p>
+    <p>我推荐的路是<strong>从数字影子起步</strong>——不追求一步到位替代人，而是先让你产能翻 4 倍。用数据验证自进化飞轮能转起来之后，再考虑要不要升级到全自动 Agent。</p>
+    <p>好，这就是今天的全部内容。感谢大家的时间，欢迎提问和讨论。</p>
+  </aside>
+</section>
+
+</div>
+<script src="assets/runtime.js"></script>
+<script src="assets/animations/fx-runtime.js"></script>
+<!-- ═══ Mobile touch navigation ═══ -->
+<div class="mobile-nav">
+  <button id="mPrev" title="上一页">←</button>
+  <div class="page-ind"><span class="cur" id="mCur">1</span> / <span id="mTotal">33</span></div>
+  <button id="mNext" title="下一页">→</button>
+</div>
+<script>
+(function(){
+  var isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  if(!isMobile) return;
+
+  // Update mobile nav
+  function updateMobileNav(){
+    var slides = document.querySelectorAll('.slide');
+    var total = slides.length;
+    var cur = 0;
+    for(var i=0;i<slides.length;i++){
+      if(slides[i].classList.contains('is-active')){ cur=i+1; break; }
+    }
+    document.getElementById('mCur').textContent = cur;
+    document.getElementById('mTotal').textContent = total;
+  }
+
+  // Observe slide changes
+  var observer = new MutationObserver(updateMobileNav);
+  document.querySelectorAll('.slide').forEach(function(s){
+    observer.observe(s, {attributes:true, attributeFilter:['class']});
+  });
+  updateMobileNav();
+
+  // Button navigation
+  document.getElementById('mPrev').addEventListener('click', function(){
+    var ev = new KeyboardEvent('keydown', {key:'ArrowLeft',code:'ArrowLeft',keyCode:37,which:37,bubbles:true});
+    document.dispatchEvent(ev);
+  });
+  document.getElementById('mNext').addEventListener('click', function(){
+    var ev = new KeyboardEvent('keydown', {key:'ArrowRight',code:'ArrowRight',keyCode:39,which:39,bubbles:true});
+    document.dispatchEvent(ev);
+  });
+
+  // Touch swipe
+  var touchStartX = 0, touchStartY = 0;
+  document.addEventListener('touchstart', function(e){
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, {passive:true});
+
+  document.addEventListener('touchend', function(e){
+    var dx = e.changedTouches[0].clientX - touchStartX;
+    var dy = e.changedTouches[0].clientY - touchStartY;
+    if(Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50){
+      var ev = new KeyboardEvent('keydown', {
+        key: dx < 0 ? 'ArrowRight' : 'ArrowLeft',
+        code: dx < 0 ? 'ArrowRight' : 'ArrowLeft',
+        keyCode: dx < 0 ? 39 : 37,
+        which: dx < 0 ? 39 : 37,
+        bubbles: true
+      });
+      document.dispatchEvent(ev);
+    }
+  }, {passive:true});
+})();
+</script>
+</body>
+</html>

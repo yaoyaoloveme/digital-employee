@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>自进化飞轮监控仪表盘</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter','Noto Sans SC',sans-serif;background:#0d1117;width:1920px;height:1080px;overflow:hidden;color:#e6edf3}
+.topbar{display:flex;align-items:center;height:48px;background:#161b22;border-bottom:1px solid rgba(139,148,158,.2);padding:0 20px;gap:16px}
+.topbar .logo{font-weight:800;font-size:15px;color:#d2a8ff;font-family:'JetBrains Mono',monospace}
+.topbar .title{font-size:13px;color:#8b949e}
+.topbar .right{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:12px;color:#8b949e}
+.topbar .right .live{display:flex;align-items:center;gap:6px}
+.topbar .right .live .pulse{width:8px;height:8px;border-radius:50%;background:#3fb950;animation:pulse 1.5s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.main{display:flex;height:1032px}
+.left-panel{width:580px;display:flex;flex-direction:column;border-right:1px solid rgba(139,148,158,.15)}
+.right-panel{flex:1;display:flex;flex-direction:column;padding:20px}
+/* KPI row */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:20px}
+.kpi{border-radius:10px;padding:18px 20px;border:1px solid rgba(139,148,158,.15);background:#161b22}
+.kpi .klabel{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#6e7681;font-family:'JetBrains Mono',monospace}
+.kpi .kval{font-size:36px;font-weight:900;font-family:'JetBrains Mono',monospace;margin:6px 0}
+.kpi .kdelta{font-size:11px;font-family:'JetBrains Mono',monospace}
+.kpi.green .kval{color:#3fb950}.kpi.green .kdelta{color:#3fb950}
+.kpi.blue .kval{color:#79c0ff}.kpi.blue .kdelta{color:#79c0ff}
+.kpi.purple .kval{color:#d2a8ff}.kpi.purple .kdelta{color:#d2a8ff}
+.kpi.amber .kval{color:#d29922}.kpi.amber .kdelta{color:#d29922}
+/* Charts area */
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;padding:0 20px 20px}
+.chart-box{border-radius:10px;padding:16px 20px;border:1px solid rgba(139,148,158,.15);background:#161b22;display:flex;flex-direction:column}
+.chart-box .clabel{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#6e7681;font-family:'JetBrains Mono',monospace;margin-bottom:8px}
+.chart-box .cwrap{flex:1;position:relative}
+/* Right panel: version log + feedback pool */
+.version-log{flex:1;overflow-y:auto}
+.version-log .vtitle{font-size:14px;font-weight:700;color:#fff;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.version-item{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:8px;margin-bottom:8px;border:1px solid rgba(139,148,158,.1);background:#161b22}
+.version-item.current{border-color:rgba(126,231,135,.3);background:rgba(126,231,135,.04)}
+.version-item .vver{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:800;color:#7ee787;min-width:70px}
+.version-item .vinfo{flex:1}
+.version-item .vinfo .vdate{font-size:11px;color:#6e7681}
+.version-item .vinfo .vdesc{font-size:12px;color:#8b949e;margin-top:2px}
+.version-item .vmetric{font-size:13px;font-weight:600;font-family:'JetBrains Mono',monospace;text-align:right}
+.version-item.current .vmetric{color:#3fb950}
+/* Feedback pool */
+.feedback-section{margin-top:16px}
+.feedback-section .ftitle{font-size:14px;font-weight:700;color:#fff;margin-bottom:10px}
+.feed-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:6px;margin-bottom:6px;background:#161b22;border:1px solid rgba(139,148,158,.08);font-size:12px}
+.feed-row .fdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.fdot.correct{background:#79c0ff}
+.fdot.error{background:#f85149}
+.fdot.unknown{background:#d29922}
+.feed-row .ftime{color:#6e7681;font-family:'JetBrains Mono',monospace;font-size:10px;min-width:48px}
+.feed-row .ftext{color:#8b949e;flex:1}
+.feed-row .fcount{color:#e6edf3;font-weight:600;font-family:'JetBrains Mono',monospace;font-size:11px}
+/* Process flow indicator */
+.flow-card{margin:12px 20px;padding:16px 20px;border-radius:10px;background:rgba(210,168,255,.04);border:1px solid rgba(210,168,255,.2);text-align:center}
+.flow-card .flow-title{font-size:11px;color:#d2a8ff;font-family:'JetBrains Mono',monospace;margin-bottom:8px}
+.flow-card .flow-steps{display:flex;align-items:center;justify-content:center;gap:8px;font-size:11px;color:#8b949e}
+.flow-card .flow-steps span{color:#e6edf3;font-weight:600}
+.flow-card .flow-steps .arr{color:#d2a8ff}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="logo">EvoWatch</span>
+  <span class="title">数字员工自进化监控中心 · 纠纷判责模型</span>
+  <div class="right">
+    <span class="live"><span class="pulse"></span>飞轮运行中</span>
+    <span>|</span>
+    <span>模型版本: v2.4.1</span>
+    <span>|</span>
+    <span>上线 47 天</span>
+    <span>|</span>
+    <span>下次评估: 3 天后</span>
+  </div>
+</div>
+<div class="main">
+  <div class="left-panel">
+    <!-- KPI -->
+    <div class="kpi-row">
+      <div class="kpi green"><div class="klabel">◆ 当前准确率</div><div class="kval">94.2%</div><div class="kdelta">↑ 1.8% vs 上月</div></div>
+      <div class="kpi blue"><div class="klabel">◆ 处理总量</div><div class="kval">128,493</div><div class="kdelta">本月工单</div></div>
+      <div class="kpi amber"><div class="klabel">◆ 升级人工率</div><div class="kval">12.7%</div><div class="kdelta">↓ 3.2% vs 上月</div></div>
+      <div class="kpi purple"><div class="klabel">◆ 反馈池存量</div><div class="kval">8,291</div><div class="kdelta">+1,204 本周新增</div></div>
+    </div>
+    <!-- Charts -->
+    <div class="charts">
+      <div class="chart-box"><div class="clabel">◆ 准确率趋势（近 8 周）</div><div class="cwrap"><canvas id="accChart"></canvas></div></div>
+      <div class="chart-box"><div class="clabel">◆ 置信度分布（本周）</div><div class="cwrap"><canvas id="confChart"></canvas></div></div>
+      <div class="chart-box"><div class="clabel">◆ 各场景准确率对比</div><div class="cwrap"><canvas id="sceneChart"></canvas></div></div>
+      <div class="chart-box"><div class="clabel">◆ 反馈信号组成（30 天）</div><div class="cwrap"><canvas id="fbChart"></canvas></div></div>
+    </div>
+  </div>
+  <!-- Right: version & feedback -->
+  <div class="right-panel">
+    <div class="flow-card">
+      <div class="flow-title">⚙ 自进化飞轮状态</div>
+      <div class="flow-steps">
+        <span>线上推理</span> <span class="arr">→</span>
+        <span>人工纠正入池</span> <span class="arr">→</span>
+        <span style="color:#d2a8ff;font-weight:700">反馈池 8,291 条</span> <span class="arr">→</span>
+        <span>自动评估中</span> <span class="arr">→</span>
+        <span>3 天后可能发布 v2.5</span>
+      </div>
+    </div>
+    <div class="version-log">
+      <div class="vtitle">📦 模型版本演进</div>
+      <div class="version-item current">
+        <div class="vver">v2.4.1</div>
+        <div class="vinfo"><div class="vdate">2026-04-28 · 当前运行中</div><div class="vdesc">优化物流异常判责逻辑，新增「仅退款小额单」自动处理</div></div>
+        <div class="vmetric" style="color:#3fb950">准确率 94.2%</div>
+      </div>
+      <div class="version-item">
+        <div class="vver" style="color:#79c0ff">v2.3.0</div>
+        <div class="vinfo"><div class="vdate">2026-04-01 · 已归档</div><div class="vdesc">引入 DPO 偏好对齐，减少过度退款倾向</div></div>
+        <div class="vmetric" style="color:#8b949e">准确率 92.8%</div>
+      </div>
+      <div class="version-item">
+        <div class="vver" style="color:#8b949e">v2.2.0</div>
+        <div class="vinfo"><div class="vdate">2026-03-15 · 已归档</div><div class="vdesc">扩大训练集至 18,000 条，覆盖 6 个品类</div></div>
+        <div class="vmetric" style="color:#8b949e">准确率 91.5%</div>
+      </div>
+      <div class="version-item">
+        <div class="vver" style="color:#8b949e">v2.1.0</div>
+        <div class="vinfo"><div class="vdate">2026-02-28 · 已归档</div><div class="vdesc">新增商家申诉 Adapter，实现跨场景迁移</div></div>
+        <div class="vmetric" style="color:#8b949e">准确率 90.1%</div>
+      </div>
+      <div class="version-item">
+        <div class="vver" style="color:#6e7681">v2.0.0</div>
+        <div class="vinfo"><div class="vdate">2026-02-01 · 已归档</div><div class="vdesc">Base+Adapter 架构重构，首次支持多场景并行</div></div>
+        <div class="vmetric" style="color:#6e7681">准确率 88.7%</div>
+      </div>
+    </div>
+    <div class="feedback-section">
+      <div class="ftitle">📥 反馈池最新入池（实时）</div>
+      <div class="feed-row"><div class="fdot error"></div><div class="ftime">14:31</div><div class="ftext">人工纠正：判责从「商家全责」修改为「双方共担」</div><div class="fcount">-1 样本</div></div>
+      <div class="feed-row"><div class="fdot correct"></div><div class="ftime">14:28</div><div class="ftext">人工确认：AI 判责建议被采纳 · 物流超时</div><div class="fcount">+1 确认</div></div>
+      <div class="feed-row"><div class="fdot unknown"></div><div class="ftime">14:25</div><div class="ftext">置信度不足：case 升级人工，等待判决结果</div><div class="fcount">待标注</div></div>
+      <div class="feed-row"><div class="fdot correct"></div><div class="ftime">14:19</div><div class="ftext">自动归档：高置信度 case 自动执行成功</div><div class="fcount">+1 正样本</div></div>
+      <div class="feed-row"><div class="fdot error"></div><div class="ftime">14:12</div><div class="ftext">商家申诉：AI 判责被商家举证推翻</div><div class="fcount">-1 样本</div></div>
+    </div>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded',()=>{
+  const css=getComputedStyle(document.documentElement);
+  const t2='#8b949e',bd='rgba(139,148,158,.12)';
+  // Accuracy trend
+  new Chart(document.getElementById('accChart'),{type:'line',
+    data:{labels:['W19','W20','W21','W22','W23','W24','W25','W26'],
+      datasets:[{label:'准确率',data:[90.2,90.8,91.3,91.8,92.5,93.1,93.7,94.2],
+        borderColor:'#7ee787',backgroundColor:'rgba(126,231,135,.08)',fill:true,tension:.4,pointRadius:5,pointBackgroundColor:'#7ee787'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:t2},grid:{display:false}},y:{min:88,max:96,ticks:{color:t2,stepSize:1},grid:{color:bd}}}}});
+  // Confidence distribution
+  new Chart(document.getElementById('confChart'),{type:'doughnut',
+    data:{labels:['≥0.95 自动','0.85-0.95 半自动','0.70-0.85 推荐','<0.70 人工'],
+      datasets:[{data:[42,28,19,11],backgroundColor:['#3fb950','#79c0ff','#d29922','#f85149'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',labels:{color:t2,font:{size:10},padding:12}}}}});
+  // Scene comparison
+  new Chart(document.getElementById('sceneChart'),{type:'bar',
+    data:{labels:['纠纷判责','物流异常','仅退款','商家申诉','好评返现'],
+      datasets:[{data:[94.5,93.8,95.1,91.2,96.3],backgroundColor:['#7ee787','#79c0ff','#d2a8ff','#d29922','#3fb950'],borderRadius:6,barThickness:32}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:t2,font:{size:10}},grid:{display:false}},y:{min:88,max:98,ticks:{color:t2,stepSize:2},grid:{color:bd}}}}});
+  // Feedback composition
+  new Chart(document.getElementById('fbChart'),{type:'bar',
+    data:{labels:['采纳','修改','升级','驳回'],
+      datasets:[{label:'信号数量',data:[6840,1204,891,356],backgroundColor:['#3fb950','#79c0ff','#d29922','#f85149'],borderRadius:4,barThickness:36}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:t2},grid:{color:bd}},y:{ticks:{color:t2},grid:{display:false}}}}});
+});
+</script>
+</body>
+</html>
